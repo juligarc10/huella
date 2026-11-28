@@ -21,7 +21,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Mono, Panel } from '@/components/bits'
 import { StoryBlocks } from '@/components/review/blocks'
-import { ClassMark } from '@/components/review/class-mark'
+import { ClassMark, classColor, classOf } from '@/components/review/class-mark'
 import { StepDiff } from '@/components/review/diff'
 import { LineScope } from '@/components/review/line-links'
 import { WithTerms } from '@/components/review/idea-parts'
@@ -668,6 +668,78 @@ function WalkMap({ review, walk, stop, seen, onStop }: { review: ReviewResult; w
 
 /* ---------------- Una parada ---------------- */
 
+/** Un nivel de la pila de llamadas: la parada y la línea desde la que llamó al siguiente. */
+type Frame = { stop: number; line: number | null; text: string }
+
+/**
+ * La pila de llamadas al llegar a una parada, de la entrada a ella: una llamada
+ * directa apila, una vuelta desapila hasta la parada a la que se vuelve, y un
+ * salto sin llamada empieza de nuevo. Es lo que se pierde al bajar por
+ * llamadas anidadas: dónde estás y desde dónde te llamaron.
+ */
+export function callStack(walk: Walk, position: number): Frame[] {
+  let stack: Frame[] = []
+  for (let index = 0; index <= position; index += 1) {
+    const hop = walk.stops[index]?.hop
+    const from = hop?.from ?? null
+    if (hop && from !== null && (hop.kind === 'direct' || hop.kind === 'back')) {
+      const at = stack.findIndex((frame) => frame.stop === from)
+      if (at >= 0) {
+        stack = stack.slice(0, at + 1)
+        // Desde qué línea llamó el que llama; al volver, la llamada anterior ya no vale.
+        stack[at] = hop.kind === 'direct' ? { ...stack[at], line: hop.line, text: hop.text } : { ...stack[at], line: null, text: '' }
+      } else {
+        stack = [{ stop: from, line: hop.line, text: hop.text }]
+      }
+    } else {
+      stack = []
+    }
+    stack.push({ stop: index, line: null, text: '' })
+  }
+  return stack
+}
+
+/** «Dónde estás: play › apply › look», con el color de cada clase y la línea de cada llamada. */
+function CallStack({ review, walk, position, onStop }: { review: ReviewResult; walk: Walk; position: number; onStop: (index: number) => void }) {
+  const stack = callStack(walk, position)
+  if (stack.length < 2) return null
+  return (
+    <nav aria-label="Pila de llamadas" className="flex flex-wrap items-center gap-1 text-xs">
+      <span className="text-muted-foreground">Dónde estás:</span>
+      {stack.map((frame, index) => {
+        const step = review.steps[walk.stops[frame.stop]?.step]
+        if (!step) return null
+        const last = index === stack.length - 1
+        const name = step.symbol?.split(/[.#:]/).pop() ?? stepName(step)
+        const called = frame.text ? `Llama al siguiente en: ${frame.text.trim()}` : undefined
+        return (
+          <span key={`${frame.stop}-${index}`} className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onStop(frame.stop)}
+              disabled={last}
+              title={called}
+              aria-current={last ? 'step' : undefined}
+              className={cn(
+                'rounded-md px-1.5 py-0.5 font-mono focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                last ? 'font-semibold' : 'hover:underline',
+              )}
+              style={{ backgroundColor: classColor(classOf(step), last ? 0.22 : 0.12), boxShadow: `inset 3px 0 0 ${classColor(classOf(step))}` }}
+            >
+              {name}
+            </button>
+            {!last && (
+              <span aria-hidden="true" className="text-muted-foreground">
+                ›
+              </span>
+            )}
+          </span>
+        )
+      })}
+    </nav>
+  )
+}
+
 function StopScene({
   review,
   session,
@@ -695,8 +767,24 @@ function StopScene({
 }) {
   const [composing, setComposing] = useState<number | null>(null)
   const [openFork, setOpenFork] = useState<number | null>(null)
+  // Las líneas que llaman a una parada siguiente del recorrido: a dónde lleva cada una.
+  const calls = useMemo(
+    () =>
+      new Map(
+        walk.stops.flatMap((other, at) =>
+          at > position && other.hop?.kind === 'direct' && other.hop.from === position && other.hop.line !== null
+            ? [[other.hop.line, `→ parada ${at + 1}: ${stopTitle(other, review.steps[other.step])}`] as const]
+            : [],
+        ),
+      ),
+    [walk, position, review.steps],
+  )
   // Los valores aparecen según se avanza; la línea actual, resaltada.
-  const annotations = useMemo(() => new Map(keys.slice(0, beat).map((key) => [key.index, key.value])), [keys, beat])
+  const annotations = useMemo(() => {
+    const shown = new Map<number, string>(calls)
+    for (const key of keys.slice(0, beat)) shown.set(key.index, calls.has(key.index) ? `${key.value} · ${calls.get(key.index)}` : key.value)
+    return shown
+  }, [keys, beat, calls])
   const now = beat > 0 ? keys[beat - 1].index : null
   const forks = walk.forks.filter((fork) => fork.step === stop.step)
   return (
@@ -704,6 +792,7 @@ function StopScene({
       <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         Parada {position + 1} de {walk.stops.length} · <Mono className="text-foreground">{stepName(step)}</Mono>
       </p>
+      <CallStack review={review} walk={walk} position={position} onStop={onStop} />
       <HopCard review={review} walk={walk} stop={stop} position={position} step={step} spot={beat === 0} onStop={onStop} />
       {stop.transition && (
         <p className="flex max-w-prose gap-2 text-[15px] leading-relaxed text-muted-foreground italic">
@@ -783,7 +872,7 @@ function StopScene({
         peekHint={false}
         annotations={annotations}
         focus={now === null ? null : [now, now]}
-        essentials={keys.length > 0 ? keys.map((key) => key.index) : undefined}
+        essentials={keys.length + calls.size > 0 ? [...keys.map((key) => key.index), ...calls.keys()] : undefined}
       />
     </article>
   )
