@@ -485,6 +485,25 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (session_id, item)
     );
 ",
+    // 30: lo que la persona dice que entiende de cada paso (aparte del
+    // veredicto: se puede aprobar algo que no se entiende del todo, y conviene
+    // saberlo) y su explicación de la revisión con sus palabras.
+    r"
+    CREATE TABLE review_understanding (
+        review_id       TEXT NOT NULL,
+        step_key        TEXT NOT NULL,
+        content_hash    TEXT NOT NULL,
+        state           TEXT NOT NULL,
+        updated_at      TEXT NOT NULL,
+        PRIMARY KEY (review_id, step_key)
+    );
+    CREATE TABLE review_explanation (
+        review_id       TEXT PRIMARY KEY,
+        text            TEXT NOT NULL,
+        skipped         TEXT,
+        created_at      TEXT NOT NULL
+    );
+",
 ];
 
 /// Lo que no cuadra entre un guion y su código, guardado.
@@ -2470,6 +2489,77 @@ impl Store {
         Ok(())
     }
 
+    /// Lo que la persona dice que entiende de cada paso: su clave → (hash del
+    /// contenido cuando lo dijo, `clear` o `doubt`).
+    ///
+    /// # Errors
+    /// Si falla la consulta.
+    pub fn understandings(&self, review_id: &str) -> Result<HashMap<String, (String, String)>> {
+        let mut statement = self
+            .conn
+            .prepare_cached("SELECT step_key, content_hash, state FROM review_understanding WHERE review_id = ?1")?;
+        let rows = statement.query_map([review_id], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Guarda lo que se entiende de un paso; `None` lo quita.
+    ///
+    /// # Errors
+    /// Si falla la escritura.
+    pub fn set_understanding(
+        &self,
+        review_id: &str,
+        step_key: &str,
+        content_hash: &str,
+        state: Option<&str>,
+    ) -> Result<()> {
+        match state {
+            Some(state) => self.conn.execute(
+                "INSERT INTO review_understanding (review_id, step_key, content_hash, state, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+                 ON CONFLICT(review_id, step_key) DO UPDATE SET content_hash = excluded.content_hash,
+                     state = excluded.state, updated_at = excluded.updated_at",
+                params![review_id, step_key, content_hash, state],
+            )?,
+            None => self.conn.execute(
+                "DELETE FROM review_understanding WHERE review_id = ?1 AND step_key = ?2",
+                params![review_id, step_key],
+            )?,
+        };
+        Ok(())
+    }
+
+    /// La explicación de una revisión con las palabras de quien revisa: (texto,
+    /// motivo si se la saltó, cuándo).
+    ///
+    /// # Errors
+    /// Si falla la consulta.
+    pub fn review_explanation(&self, review_id: &str) -> Result<Option<(String, Option<String>, String)>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT text, skipped, created_at FROM review_explanation WHERE review_id = ?1",
+                [review_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?)
+    }
+
+    /// Guarda (o sustituye) la explicación de una revisión, o el motivo para saltarla.
+    ///
+    /// # Errors
+    /// Si falla la escritura.
+    pub fn save_review_explanation(&self, review_id: &str, text: &str, skipped: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO review_explanation (review_id, text, skipped, created_at)
+             VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+             ON CONFLICT(review_id) DO UPDATE SET text = excluded.text, skipped = excluded.skipped,
+                 created_at = excluded.created_at",
+            params![review_id, text, skipped],
+        )?;
+        Ok(())
+    }
+
     /// Lo que ya se le pidió registrar al agente en una sesión: cada cosa con
     /// la huella de cómo era cuando se pidió.
     ///
@@ -4027,6 +4117,19 @@ mod tests {
         let mut requests = Store::open_in_memory().unwrap();
         requests.save_record_requests("s1", &[("paso".into(), "h1".into()), ("guion".into(), "c1".into())]).unwrap();
         requests.save_record_requests("s1", &[("paso".into(), "h2".into())]).unwrap();
+        // Lo que se entiende de cada paso y la explicación, por revisión.
+        requests.set_understanding("task:T-1", "a#f", "h1", Some("doubt")).unwrap();
+        requests.set_understanding("task:T-1", "a#f", "h2", Some("clear")).unwrap();
+        requests.set_understanding("task:T-1", "a#g", "h1", Some("doubt")).unwrap();
+        requests.set_understanding("task:T-1", "a#g", "h1", None).unwrap();
+        let understood = requests.understandings("task:T-1").unwrap();
+        assert_eq!(understood.len(), 1);
+        assert_eq!(understood["a#f"], ("h2".to_owned(), "clear".to_owned()));
+        requests.save_review_explanation("task:T-1", "", Some("cambio trivial")).unwrap();
+        requests.save_review_explanation("task:T-1", "Recorta el email al guardarlo.", None).unwrap();
+        let (text, skipped, _) = requests.review_explanation("task:T-1").unwrap().unwrap();
+        assert_eq!((text.as_str(), skipped), ("Recorta el email al guardarlo.", None));
+        assert_eq!(requests.review_explanation("otra").unwrap(), None);
         let asked = requests.record_requests("s1").unwrap();
         assert_eq!((asked["paso"].as_str(), asked["guion"].as_str()), ("h2", "c1"));
         assert!(requests.record_requests("otra").unwrap().is_empty());

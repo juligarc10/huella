@@ -392,6 +392,8 @@ fn api(app: &mut App, method: &str, path: &str, params: &HashMap<String, String>
         ("POST", ["review", session, "audit"]) => return start_audit(app, session),
         ("POST", ["review", session, "walkthrough"]) => return start_walkthrough(app, session, body),
         ("POST", ["review", session, "learning"]) => record_check(app, session, body)?,
+        ("POST", ["review", session, "understanding"]) => set_understanding(app, session, body)?,
+        ("POST", ["review", session, "explanation"]) => save_explanation(app, session, body)?,
         ("POST", ["review", session, "guide", "check"]) => check_guide(app, session, body)?,
         ("POST", ["review", session, "ask"]) => return ask(app, session, body),
         ("POST", ["review", session, "ask", "clear"]) => clear_questions(app, session, body)?,
@@ -671,6 +673,8 @@ fn review(app: &mut App, session: &str) -> Result<Value> {
     value["walking"] = json!(app.walking.lock().unwrap_or_else(PoisonError::into_inner).get(&review.session_id));
     // Veredicto de cada paso, si se dio con su contenido actual.
     let verdicts = app.store.review_verdicts(&review.session_id)?;
+    // Lo que se dijo entender de cada paso, si fue con su contenido actual.
+    let understood = app.store.understandings(&review.session_id)?;
     let mut comprehension = Comprehension::default();
     if let Some(steps) = value["steps"].as_array_mut() {
         for (index, (((step, flow), found), triaged)) in
@@ -682,12 +686,14 @@ fn review(app: &mut App, session: &str) -> Result<Value> {
                 .map(|v| v.verdict.as_str());
             comprehension.count(triaged.level, verdict.is_some());
             step["verdict"] = json!(verdict);
+            step["understanding"] = json!(understood_now(&understood, review, flow));
             step["evidence"] = serde_json::to_value(found)?;
             step["triage"] = serde_json::to_value(triaged)?;
             step["guide"] = serde_json::to_value(guides.remove(&index))?;
             step["declared"] = serde_json::to_value(declared.remove(&index).unwrap_or_default())?;
         }
     }
+    value["teach_back"] = teach_back(app, &review.session_id, policy.teach_back, &triage)?;
     value["policy"] = json!({
         "preset": policy.preset, "source": policy.source, "levels": policy.levels, "default": policy.default,
         "checkpoints": policy.checkpoints, "error": policy_error,
@@ -1291,6 +1297,71 @@ fn learning(app: &App, review_id: &str) -> Result<Value> {
 }
 
 /// Guarda la respuesta a una pregunta de comprobación y cuenta sus términos.
+/// Lo que se dijo entender de un paso, si fue con su contenido actual: si el
+/// código cambió después, ya no vale.
+fn understood_now<'a>(
+    understood: &'a HashMap<String, (String, String)>,
+    review: &SessionReview,
+    flow: &FlowStep,
+) -> Option<&'a str> {
+    understood.get(&flow.key(review)).filter(|(hash, _)| *hash == flow.content_hash()).map(|(_, state)| state.as_str())
+}
+
+/// Explicarlo con tus palabras: si hace falta para aprobar (por la política del
+/// repositorio y si hay pasos obligatorios) y lo que se escribió.
+fn teach_back(
+    app: &App,
+    review_id: &str,
+    policy: huella_engine::triage::TeachBack,
+    triage: &[huella_engine::triage::StepTriage],
+) -> Result<Value> {
+    use huella_engine::triage::{Level, TeachBack};
+    let required = match policy {
+        TeachBack::Always => true,
+        TeachBack::Must => triage.iter().any(|triaged| triaged.level == Level::Must),
+        TeachBack::Optional | TeachBack::Off => false,
+    };
+    let explanation = app
+        .store
+        .review_explanation(review_id)?
+        .map(|(text, skipped, at)| json!({"text": text, "skipped": skipped, "at": at}));
+    Ok(json!({"policy": policy, "required": required, "explanation": explanation}))
+}
+
+/// Lo que se entiende de un paso (`clear`, `doubt` o `null` para quitarlo),
+/// guardado con su contenido: si el código cambia, deja de valer.
+fn set_understanding(app: &mut App, session: &str, body: &str) -> Result<Value> {
+    let request: Value = serde_json::from_str(body).context("cuerpo JSON no válido")?;
+    let step = request["step"].as_u64().and_then(|step| usize::try_from(step).ok()).context("falta el paso")?;
+    let state = match request["state"].as_str() {
+        None => None,
+        Some(state @ ("clear" | "doubt")) => Some(state),
+        Some(_) => bail!("state debe ser clear, doubt o null"),
+    };
+    load_review(app, session)?;
+    let (review, plan) = app.review.as_ref().context("revisión no cargada")?;
+    let flow = plan.get(step).context("no hay ese paso")?;
+    app.store.set_understanding(&review.session_id, &flow.key(review), &flow.content_hash(), state)?;
+    Ok(json!({"saved": true}))
+}
+
+/// La revisión explicada con tus palabras, o el motivo para saltártelo.
+fn save_explanation(app: &mut App, session: &str, body: &str) -> Result<Value> {
+    let request: Value = serde_json::from_str(body).context("cuerpo JSON no válido")?;
+    let text = request["text"].as_str().map(str::trim).unwrap_or_default();
+    let skipped = request["skipped"].as_str().map(str::trim).filter(|reason| !reason.is_empty());
+    if text.is_empty() && skipped.is_none() {
+        bail!("escribe la explicación o por qué te la saltas");
+    }
+    if text.len() > 4000 || skipped.is_some_and(|reason| reason.len() > 500) {
+        bail!("demasiado largo");
+    }
+    load_review(app, session)?;
+    let review_id = app.review.as_ref().map(|(review, _)| review.session_id.clone()).context("revisión no cargada")?;
+    app.store.save_review_explanation(&review_id, text, skipped)?;
+    Ok(json!({"saved": true}))
+}
+
 fn record_check(app: &mut App, session: &str, body: &str) -> Result<Value> {
     if !crate::config::get().review.learning.unwrap_or(true) {
         return Ok(json!({"saved": false}));
