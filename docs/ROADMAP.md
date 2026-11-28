@@ -142,6 +142,36 @@ dice que el registro depende demasiado de la buena voluntad del agente, y todo l
   defecto y desactivable en `.huella.toml`.
 - En la portada, cuánto de la tarea está registrado y qué no.
 
+### 2a. La sesión de comprensión (decidido, 2026-11-28)
+
+El concepto cambia: la unidad deja de ser una presentación de diapositivas y pasa a ser una **sesión de
+comprensión por flujo**, en seis momentos que siguen PRIMM:
+1. **Orientar:** problema, objetivos, mapa de flujos y la plantilla de su tipo de tarea.
+2. **Predecir:** los tests del flujo como ejemplos Given/When/Then, antes de la implementación.
+3. **Recorrer:** la lectura guiada con la pila de llamadas, la tabla de traza y las líneas clave.
+4. **Investigar:** profundizar, preguntar y el resto de pasos del flujo.
+5. **Comprobar:** «¿qué se rompe si…?» y ordenar las llamadas del flujo.
+6. **Explicar y decidir.**
+
+El segundo pilar es el **conocimiento acumulado por repositorio**: lo que has entendido de ese sistema
+(términos, clases y reglas) retira las ayudas y vuelve cuando conviene repasarlo.
+
+- **El agente escribe el material de aprendizaje** en el guion: el tipo, su plantilla, los ejemplos, las
+  predicciones con su respuesta, los valores de la traza y lo que se rompe. Huella lo comprueba contra el
+  código. El modelo revisor queda para lo que surge al revisar.
+- **Vistas:** una sección nueva, «Comprender», compuesta con las piezas actuales, como vista por defecto.
+  Presentación y Lectura guiada siguen un par de versiones sin mejoras nuevas y luego se quitan.
+- **Explicarlo con tus palabras:** `[explain] teach_back`, por defecto obligatorio si hay pasos obligatorios.
+- **Tests como ejemplos:** van antes de la implementación, en «Predecir».
+
+**Fase A, hecha** (rama `feature/aprendizaje-fase-a`): el tipo de tarea y su plantilla, «Al terminar sabrás
+responder», «Lo entiendo / Tengo dudas» aparte del veredicto y la explicación con tus palabras al cerrar
+(migración 30).
+
+**Fase B:** los tests como ejemplos Given/When/Then, la predicción antes de cada llamada, la tabla de traza,
+«¿qué se rompe si…?» y ordenar el flujo. **Fase C:** el conocimiento acumulado. **Fase D:** la sección
+«Comprender» y medir.
+
 ### 2b. La revisión como aprendizaje (propuesta, 2026-11-28)
 
 Revisar bien es construir el modelo mental del cambio. Se aplican métodos de enseñanza con evidencia,

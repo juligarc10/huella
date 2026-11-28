@@ -118,6 +118,40 @@ pub struct Story {
     pub outside: Vec<StoryOutside>,
     pub unverified: Vec<String>,
     pub risks: Vec<String>,
+    /// `bugfix`, `feature`, `refactor`, `config`, `migration` u `other`: cada tipo se explica a su manera.
+    pub task_kind: String,
+    /// Lo propio de su tipo de tarea.
+    pub template: StoryTemplate,
+}
+
+/// Lo que pide cada tipo de tarea, además del guion común. Cada uno usa sus campos.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StoryTemplate {
+    /// Arreglo: qué veía quien usa el sistema.
+    pub symptom: String,
+    /// Arreglo: por qué pasaba, de verdad (no el síntoma).
+    pub root_cause: String,
+    /// Arreglo: el test que lo reproduce (falla sin el arreglo).
+    pub reproduction: Option<Anchor>,
+    /// Arreglo: dónde más podría pasar lo mismo.
+    pub elsewhere: String,
+    /// Refactor: el comportamiento que no cambia.
+    pub invariant: String,
+    /// Refactor: qué se movió o renombró y a dónde.
+    pub moves: Vec<StoryMove>,
+    /// Migración: qué datos toca y cuántos.
+    pub data: String,
+    /// Configuración o migración: cómo se deshace.
+    pub rollback: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StoryMove {
+    pub from: String,
+    pub to: String,
+    pub why: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -276,6 +310,7 @@ impl Story {
             .chain(self.outside.iter_mut().map(|outside| &mut outside.anchor))
             .chain(self.example.walk.iter_mut().filter_map(|walk| walk.anchor.as_mut()))
             .chain(self.scenarios.iter_mut().flat_map(|scenario| scenario.anchors.iter_mut()))
+            .chain(self.template.reproduction.as_mut())
     }
 }
 
@@ -407,6 +442,45 @@ pub struct Flow {
     pub label: String,
 }
 
+/// La plantilla de su tipo de tarea, con el test que reproduce el fallo ya como paso.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Template {
+    pub symptom: String,
+    pub root_cause: String,
+    /// El paso del test que lo reproduce.
+    pub reproduction: Option<usize>,
+    pub elsewhere: String,
+    pub invariant: String,
+    pub moves: Vec<StoryMove>,
+    pub data: String,
+    pub rollback: String,
+}
+
+impl Template {
+    fn resolve(template: StoryTemplate, review: &SessionReview, plan: &[FlowStep], repos: &[RepoRef]) -> Self {
+        Self {
+            reproduction: template
+                .reproduction
+                .as_ref()
+                .and_then(|anchor| steps_of(anchor, review, plan, repos).first().copied()),
+            symptom: template.symptom,
+            root_cause: template.root_cause,
+            elsewhere: template.elsewhere,
+            invariant: template.invariant,
+            moves: template.moves,
+            data: template.data,
+            rollback: template.rollback,
+        }
+    }
+}
+
+/// El tipo de una revisión: el declarado o, si no, por la rama de sus repositorios y su diff.
+fn kind_of(declared: &str, review: &SessionReview, repos: &[RepoRef]) -> crate::task_kind::TaskKind {
+    let branch = repos.iter().find_map(|repo| crate::task::checked_out(Path::new(&repo.root)));
+    let paths: Vec<&str> = review.files.iter().map(|file| file.path.as_str()).collect();
+    crate::task_kind::TaskKind::infer(declared, branch.as_deref(), &paths)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Storyline {
     pub source: Source,
@@ -431,6 +505,9 @@ pub struct Storyline {
     pub outside: Vec<(usize, String)>,
     pub unverified: Vec<String>,
     pub risks: Vec<String>,
+    /// El tipo de tarea: el declarado o, si no, el que se deduce de la rama y del diff.
+    pub kind: crate::task_kind::TaskKind,
+    pub template: Template,
     /// El cambio no es el mismo que cuando se escribió.
     pub stale: bool,
     /// Cuándo lo declaró el agente.
@@ -895,6 +972,54 @@ fn locate_point(quote: &str, steps: &[usize], plan: &[FlowStep]) -> Option<(usiz
     None
 }
 
+/// Lo que le falta a un guion para su tipo de tarea: cada uno se entiende a su manera.
+fn kind_gaps(story: &Story) -> Vec<String> {
+    use crate::task_kind::TaskKind;
+    let template = &story.template;
+    let empty = |text: &str| text.trim().is_empty();
+    let mut found = Vec::new();
+    match TaskKind::parse(&story.task_kind) {
+        None => found.push(
+            "task_kind: qué tipo de tarea es (bugfix, feature, refactor, config, migration u other); un arreglo, una \
+             funcionalidad y un refactor se explican distinto"
+                .to_owned(),
+        ),
+        Some(TaskKind::Bugfix) => {
+            if empty(&template.symptom) || empty(&template.root_cause) {
+                found.push(
+                    "template.symptom y template.root_cause: qué veía quien usa el sistema y por qué pasaba de verdad \
+                     (la causa, no el síntoma)"
+                        .to_owned(),
+                );
+            }
+            if template.reproduction.is_none() {
+                found.push(
+                    "template.reproduction: el test que reproduce el fallo (falla sin el arreglo), con su ancla; si no \
+                     lo hay, dilo en unverified"
+                        .to_owned(),
+                );
+            }
+            if empty(&template.elsewhere) {
+                found.push("template.elsewhere: dónde más podría pasar lo mismo, o por qué no".to_owned());
+            }
+        }
+        Some(TaskKind::Refactor) if empty(&template.invariant) => found.push(
+            "template.invariant: qué comportamiento no cambia y cómo se sabe (qué tests lo garantizan); y en \
+             template.moves, lo que se movió o renombró"
+                .to_owned(),
+        ),
+        Some(TaskKind::Config) if empty(&template.rollback) => {
+            found.push("template.rollback: qué cambia al ejecutar y cómo se deshace".to_owned());
+        }
+        Some(TaskKind::Migration) if empty(&template.data) || empty(&template.rollback) => found.push(
+            "template.data y template.rollback: qué datos toca (cuántos, de qué tablas) y si se puede deshacer y cómo"
+                .to_owned(),
+        ),
+        Some(_) => {}
+    }
+    found
+}
+
 /// Lo que le falta a un guion para el nivel de detalle que se pide. Se le
 /// devuelve al agente para que lo complete mientras aún lo sabe.
 #[must_use]
@@ -922,6 +1047,7 @@ pub fn gaps(story: &Story, detail: Detail) -> Vec<String> {
     if detail.needs_context() && (story.example.scenario.trim().is_empty() || story.example.walk.is_empty()) {
         found.push("example: un caso concreto con datos de verdad, de principio a fin".to_owned());
     }
+    found.extend(kind_gaps(story));
     if detail.needs_concepts() && story.concepts.is_empty() {
         found.push("concepts: los términos del dominio y del código que hay que conocer".to_owned());
     }
@@ -1141,6 +1267,8 @@ pub fn resolve(
         outside,
         unverified: story.unverified,
         risks: story.risks,
+        kind: kind_of(&story.task_kind, review, repos),
+        template: Template::resolve(story.template, review, plan, repos),
         stale,
         recorded_at: None,
     }
@@ -1327,6 +1455,13 @@ fn merge(mut stories: Vec<Story>) -> Story {
         merged.outside.extend(story.outside);
         merged.unverified.extend(story.unverified);
         merged.risks.extend(story.risks);
+        // De varios repositorios: el primer tipo y la primera plantilla que se contaron.
+        if merged.task_kind.trim().is_empty() {
+            merged.task_kind = story.task_kind;
+        }
+        if merged.template == StoryTemplate::default() {
+            merged.template = story.template;
+        }
     }
     merged
 }
@@ -1769,6 +1904,8 @@ pub fn fallback(review: &SessionReview, plan: &[FlowStep], repos: &[RepoRef]) ->
         outside: Vec::new(),
         unverified: Vec::new(),
         risks: Vec::new(),
+        kind: kind_of("", review, &[]),
+        template: Template::default(),
         stale: false,
         recorded_at: None,
     }
@@ -2206,6 +2343,25 @@ mod tests {
     }
 
     #[test]
+    fn each_kind_of_task_asks_for_its_own_template() {
+        let story = |value: serde_json::Value| -> Story { serde_json::from_value(value).unwrap() };
+        let missing = |value| kind_gaps(&story(value));
+        let bug = missing(json!({"task_kind": "bugfix"}));
+        assert!(bug.iter().any(|gap| gap.starts_with("template.symptom y template.root_cause")), "{bug:?}");
+        assert!(bug.iter().any(|gap| gap.starts_with("template.reproduction")), "{bug:?}");
+        let told = missing(json!({"task_kind": "bugfix", "template": {
+            "symptom": "s", "root_cause": "c", "elsewhere": "e", "reproduction": {"file": "/r/ATest.java"}}}));
+        assert!(told.is_empty(), "{told:?}");
+        assert!(missing(json!({"task_kind": "refactor"}))[0].starts_with("template.invariant"));
+        assert!(
+            missing(json!({"task_kind": "migration", "template": {"data": "d"}}))[0]
+                .starts_with("template.data y template.rollback")
+        );
+        assert!(missing(json!({"task_kind": "feature"})).is_empty(), "una funcionalidad no pide plantilla aparte");
+        assert!(missing(json!({}))[0].starts_with("task_kind"));
+    }
+
+    #[test]
     fn a_story_says_what_is_missing_for_someone_without_context() {
         let thin: Story = serde_json::from_value(json!({"summary": "s", "chapters": [
             {"id": "C1", "title": "Lógica", "intent": "i", "anchors": [{"file": "a.ts"}]},
@@ -2239,7 +2395,7 @@ mod tests {
                 && domain.iter().any(|gap| gap.starts_with("example"))
         );
 
-        let full: Story = serde_json::from_value(json!({"summary": "s", "before": "b", "after": "a",
+        let full: Story = serde_json::from_value(json!({"summary": "s", "before": "b", "after": "a", "task_kind": "feature",
             "problem": "p", "impact": "i", "solution": "s",
             "scenarios": [{"title": "a", "situation": "x", "before": "b", "after": "a"}, {"title": "b", "situation": "y", "before": "b", "after": "a"}],
             "example": {"scenario": "x", "walk": [{"what": "y"}]}, "concepts": [{"term": "t", "meaning": "m"}],

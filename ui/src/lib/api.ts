@@ -296,6 +296,8 @@ export interface ReviewStep {
   hash: string
   reviewed: boolean
   verdict: Verdict | null
+  /** Lo que dijiste entender de este paso, si fue con su código de ahora. */
+  understanding?: Understanding | null
   turn: number | null
   role: string
   depth: number
@@ -769,6 +771,8 @@ export interface Narration {
 
 export interface ReviewResult {
   session: string
+  /** Explicar la revisión con tus palabras: si hace falta para aprobar y lo que se escribió. */
+  teach_back?: TeachBack
   project: string | null
   editor: 'zed' | 'vscode'
   turns: { index: number; prompt: string | null; started_at: string | null }[]
@@ -962,5 +966,33 @@ export interface Storyline {
   /** Pasos fuera de lo que pide la tarea, con qué hacen. */
   outside: [number, string][]
   risks: string[]
+  /** El tipo de tarea: el declarado o el que se deduce de la rama y del diff. */
+  kind: TaskKind
+  /** Lo propio de su tipo de tarea. */
+  template: TaskTemplate
   stale: boolean
+}
+
+export type TaskKind = 'bugfix' | 'feature' | 'refactor' | 'config' | 'migration' | 'other'
+
+/** Lo que se entiende de un paso, aparte del veredicto. */
+export type Understanding = 'clear' | 'doubt'
+
+export interface TeachBack {
+  policy: 'must' | 'always' | 'optional' | 'off'
+  /** Hace falta para aprobar esta revisión. */
+  required: boolean
+  explanation: { text: string; skipped: string | null; at: string } | null
+}
+
+export interface TaskTemplate {
+  symptom: string
+  root_cause: string
+  /** El paso del test que reproduce el fallo. */
+  reproduction: number | null
+  elsewhere: string
+  invariant: string
+  moves: { from: string; to: string; why: string }[]
+  data: string
+  rollback: string
 }

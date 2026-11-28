@@ -62,6 +62,12 @@ Escribe para **alguien que llega de nuevas al código y al dominio**, y que debe
 
 Qué lleva:
 
+- **`task_kind` y `template`**: qué tipo de tarea es, porque cada uno se entiende de una manera, y lo que pide su plantilla:
+  - `bugfix`: `symptom` (qué veía quien usa el sistema), `root_cause` (por qué pasaba de verdad, no el síntoma), `reproduction` (el ancla del test que falla sin el arreglo) y `elsewhere` (dónde más podría pasar lo mismo, o por qué no).
+  - `refactor`: `invariant` (qué comportamiento no cambia y qué tests lo garantizan) y `moves` (lo que se movió o renombró, de dónde a dónde).
+  - `config`: `rollback` (qué cambia al ejecutar y cómo se deshace).
+  - `migration`: `data` (qué datos toca, de qué tablas, cuántos) y `rollback`.
+  - `feature` u `other`: solo el guion común.
 - **`summary`, `before` y `after`**: qué hace el cambio, y cómo se comportaba el sistema antes y cómo ahora. Comportamiento, no código.
 - **`problem`, `impact` y `solution`**: el punto de partida contado para alguien de fuera. Qué fallaba o faltaba (como lo viviría quien usa el sistema), a quién o a qué afectaba y con qué consecuencias, y la idea de la solución en lenguaje llano con por qué se hizo así.
 - **`scenarios`**: 2 a 4 casos concretos con datos de verdad, el normal y los límites o errores («se paga un carrito vacío»): qué pasaba antes, qué pasa ahora y el código donde se decide. Huella los enseña lado a lado.

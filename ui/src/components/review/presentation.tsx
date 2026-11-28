@@ -27,6 +27,9 @@ import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
 import { FlowLanes, lanesOf } from '@/components/review/flow-lanes'
 import { RecordCoverage } from '@/components/review/record-coverage'
+import { Objectives, TaskKindChip, TaskTemplate } from '@/components/review/task-template'
+import { TeachBackPanel } from '@/components/review/teach-back'
+import { UnderstandButtons } from '@/components/review/understanding'
 import { AuditPanel, CheckFirst, Checks, findingsFor, IdeaExplanation, IdeaWarnings, Points, ScenarioChips } from '@/components/review/idea-parts'
 import { ProblemToSolution, Scenarios } from '@/components/review/problem'
 import { stepName, Trail, type Slide } from '@/components/review/trail'
@@ -438,7 +441,7 @@ export function Presentation({
         )}
         {slide.kind === 'idea' && <IdeaSlide review={review} session={session} story={story} slide={slide} ask={ask()} />}
         {slide.kind === 'file' && <FileSlide review={review} session={session} story={story} slide={slide} ask={ask()} />}
-        {slide.kind === 'closing' && <Closing review={review} story={story} ask={ask()} onStep={goToStep} />}
+        {slide.kind === 'closing' && <Closing review={review} session={session} story={story} ask={ask()} onStep={goToStep} />}
       </div>
       </FreshLines.Provider>
 
@@ -449,6 +452,7 @@ export function Presentation({
         <Button variant="outline" size="lg" className="min-h-11" onClick={() => go(position - 1)} disabled={position === 0} aria-label="Anterior">
           <ArrowLeft aria-hidden="true" />
         </Button>
+        <UnderstandButtons session={session} steps={shownSteps} onDoubt={() => setAskOpen(slideKey)} />
         {shownSteps.length > 0 && (
           <div className="flex flex-wrap gap-2" role="group" aria-label="Veredicto de lo que se muestra">
             {verdicts.map(({ value, label, icon: Icon, active, key }) => (
@@ -626,8 +630,13 @@ function Cover({
             {told && story.stale && <span className="text-warn"> · el código cambió después de contarlo</span>}
           </p>
         )}
+        <TaskKindChip kind={story.kind} />
         {story.summary && <p className="max-w-[58ch] text-2xl leading-snug font-medium tracking-tight text-balance">{story.summary}</p>}
       </header>
+
+      <TaskTemplate story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
+
+      <Objectives story={story} />
 
       {flows}
 
@@ -1133,13 +1142,40 @@ function StepSlide({
 }
 
 /** Lo que queda: obligatorios sin veredicto, comentarios abiertos y lo que está fuera de la tarea. */
-function Closing({ review, story, ask, onStep }: { review: ReviewResult; story: Storyline; ask: ReactNode; onStep: (index: number) => void }) {
+function Closing({
+  review,
+  session,
+  story,
+  ask,
+  onStep,
+}: {
+  review: ReviewResult
+  session: string
+  story: Storyline
+  ask: ReactNode
+  onStep: (index: number) => void
+}) {
   const pending = review.steps.filter((step) => step.triage.level === 'must' && !step.verdict)
   const open = review.comments.filter((comment) => comment.status === 'open').length
   const missing = story.requirements.filter((requirement) => requirement.status !== 'done')
+  const doubts = review.steps.filter((step) => step.understanding === 'doubt')
   return (
     <div className="flex flex-col gap-5">
       <h2 className="text-4xl font-bold tracking-tight text-balance">{pending.length === 0 && open === 0 ? 'Todo lo obligatorio está revisado' : 'Lo que queda'}</h2>
+      {doubts.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm">
+            <strong className="text-warn">{doubts.length}</strong> pasos con dudas: resuélvelas antes de aprobar, o di en tu veredicto por qué
+            no hace falta.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {doubts.map((step) => (
+              <StepLink key={step.key} review={review} step={step} onStep={onStep} />
+            ))}
+          </div>
+        </div>
+      )}
+      <TeachBackPanel review={review} story={story} session={session} />
       {pending.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm">

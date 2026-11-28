@@ -133,6 +133,24 @@ struct ImpactSection {
 struct ExplainSection {
     /// El nivel de detalle para todo el equipo; manda sobre el de cada persona.
     detail: Option<crate::detail::Detail>,
+    /// Cuándo hay que explicar la revisión con tus palabras para aprobarla.
+    teach_back: TeachBack,
+}
+
+/// Cuándo hay que explicar la revisión con tus palabras antes de aprobarla
+/// (`[explain] teach_back`). Explicarlo es la mejor prueba de haberlo entendido.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TeachBack {
+    /// Si la revisión tiene pasos obligatorios.
+    #[default]
+    Must,
+    /// Siempre.
+    Always,
+    /// Se ofrece, pero no se pide.
+    Optional,
+    /// No se ofrece.
+    Off,
 }
 
 /// Puntos de control mientras el agente trabaja (`[checkpoints]`).
@@ -183,6 +201,8 @@ pub struct Policy {
     pub detail: Option<crate::detail::Detail>,
     /// Repositorios vecinos donde buscar quién usa sus rutas y temas (`[impact] repos`), ya resueltos.
     pub neighbors: Vec<PathBuf>,
+    /// Cuándo hay que explicar la revisión para aprobarla (`[explain] teach_back`).
+    pub teach_back: TeachBack,
 }
 
 impl Default for Policy {
@@ -219,6 +239,7 @@ impl Policy {
             checkpoints: Checkpoints::default(),
             detail: None,
             neighbors: Vec::new(),
+            teach_back: TeachBack::default(),
         }
     }
 
@@ -245,6 +266,7 @@ impl Policy {
         policy.source = Some(source);
         policy.checkpoints = file.checkpoints;
         policy.detail = file.explain.detail;
+        policy.teach_back = file.explain.teach_back;
         policy.neighbors = file.impact.repos.iter().map(|repo| home.join(repo)).filter(|path| path.is_dir()).collect();
         policy
     }

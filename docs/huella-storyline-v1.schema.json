@@ -440,6 +440,76 @@
         "$ref": "#/$defs/block"
       },
       "description": "Esquemas, tablas… del cambio en conjunto, para la portada. Como mucho 6."
+    },
+    "task_kind": {
+      "type": "string",
+      "enum": [
+        "bugfix",
+        "feature",
+        "refactor",
+        "config",
+        "migration",
+        "other"
+      ],
+      "description": "Qué tipo de tarea es. Cada uno se explica a su manera y pide su plantilla (template): bugfix, síntoma, causa raíz, el test que lo reproduce y dónde más podría pasar; refactor, el invariante y lo que se movió; config, cómo se deshace; migration, qué datos toca y cómo se deshace."
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Lo propio del tipo de tarea. Cada tipo usa sus campos y deja los demás vacíos.",
+      "properties": {
+        "symptom": {
+          "type": "string",
+          "description": "bugfix: qué veía quien usa el sistema."
+        },
+        "root_cause": {
+          "type": "string",
+          "description": "bugfix: por qué pasaba de verdad (la causa, no el síntoma)."
+        },
+        "reproduction": {
+          "$ref": "#/$defs/anchor",
+          "description": "bugfix: el test que reproduce el fallo (falla sin el arreglo)."
+        },
+        "elsewhere": {
+          "type": "string",
+          "description": "bugfix: dónde más podría pasar lo mismo, o por qué no."
+        },
+        "invariant": {
+          "type": "string",
+          "description": "refactor: qué comportamiento no cambia y qué tests lo garantizan."
+        },
+        "moves": {
+          "type": "array",
+          "description": "refactor: lo que se movió o renombró.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "data": {
+          "type": "string",
+          "description": "migration: qué datos toca, de qué tablas y cuántos."
+        },
+        "rollback": {
+          "type": "string",
+          "description": "config o migration: cómo se deshace."
+        }
+      }
     }
   },
   "$defs": {
