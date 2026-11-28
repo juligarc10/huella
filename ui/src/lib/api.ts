@@ -618,7 +618,7 @@ export interface Settings {
   /** Idioma de lo que escribe el modelo; `null`: el de la petición o la pregunta. */
   language: { value: string | null; options: { code: string; label: string }[] }
   /** Vista con la que se abre una revisión; `null`: la última que se usó. */
-  view: { value: 'steps' | 'presentation' | 'walk' | null }
+  view: { value: 'learn' | 'steps' | 'presentation' | 'walk' | null }
   /** Pedir al agente código que se lea de arriba abajo. */
   narrative_code: { value: boolean }
   /** Pedir al agente que cuente la lectura guiada al terminar. */
@@ -642,7 +642,7 @@ export type SettingsChange = Partial<{
   /** `auto`: el de la petición o la pregunta. */
   language: string
   /** `last`: la última que se usó. */
-  view: 'last' | 'steps' | 'presentation' | 'walk'
+  view: 'last' | 'learn' | 'steps' | 'presentation' | 'walk'
   narrative_code: boolean
   agent_walkthrough: boolean
   learning: boolean
@@ -775,6 +775,8 @@ export interface ReviewResult {
   session: string
   /** Explicar la revisión con tus palabras: si hace falta para aprobar y lo que se escribió. */
   teach_back?: TeachBack
+  /** Segundos pasados en cada momento de «Comprender». */
+  times?: Record<string, number>
   project: string | null
   editor: 'zed' | 'vscode'
   turns: { index: number; prompt: string | null; started_at: string | null }[]
@@ -814,7 +816,7 @@ export interface ReviewResult {
   walkthrough?: StoredWalkthrough | null
   walking?: { running: boolean; error: string | null } | null
   /** Vista con la que se abre, según Ajustes; `null`: la última que se usó. */
-  default_view?: 'steps' | 'presentation' | 'walk' | null
+  default_view?: 'learn' | 'steps' | 'presentation' | 'walk' | null
   /** Lo que se recuerda de lo comprobado; `null` si está desactivado. */
   learning?: Learning | null
 }

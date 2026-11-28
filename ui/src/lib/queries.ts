@@ -226,6 +226,13 @@ export function useUnderstanding(session: string) {
   })
 }
 
+/** Suma el tiempo pasado en un momento de «Comprender»; sin avisos: medir no debe molestar. */
+export function useReviewTime(session: string) {
+  return useMutation({
+    mutationFn: (time: { moment: string; seconds: number }) => api.post(`review/${encodeURIComponent(session)}/time`, time),
+  })
+}
+
 /** La revisión explicada con tus palabras, o por qué te la saltas. */
 export function useSaveExplanation(session: string) {
   const client = useQueryClient()

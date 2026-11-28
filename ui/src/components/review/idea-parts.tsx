@@ -59,7 +59,7 @@ export function WithTerms({ text, concepts }: { text: string; concepts: Storylin
 }
 
 /** «¿Qué se rompería sin esto?»: primero se piensa y luego se compara con lo que dice el agente. */
-function BreaksQuiz({ text, concepts }: { text: string; concepts: Storyline['concepts'] }) {
+export function BreaksQuiz({ text, concepts }: { text: string; concepts: Storyline['concepts'] }) {
   const [shown, setShown] = useState(false)
   return (
     <div className="flex flex-col gap-1">

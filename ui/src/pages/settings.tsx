@@ -232,13 +232,16 @@ function ReadingPanel({ settings }: { settings: Settings }) {
           type="single"
           variant="outline"
           value={settings.view.value ?? 'last'}
-          onValueChange={(value) => value && save.mutate({ view: value as 'last' | 'steps' | 'presentation' | 'walk' })}
+          onValueChange={(value) => value && save.mutate({ view: value as 'last' | 'learn' | 'steps' | 'presentation' | 'walk' })}
           aria-label="Vista con la que se abre una revisión"
           className="flex-wrap justify-start"
           disabled={save.isPending}
         >
           <ToggleGroupItem value="last" className="px-3">
             La última que usé
+          </ToggleGroupItem>
+          <ToggleGroupItem value="learn" className="px-3">
+            Comprender
           </ToggleGroupItem>
           <ToggleGroupItem value="presentation" className="px-3">
             Presentación

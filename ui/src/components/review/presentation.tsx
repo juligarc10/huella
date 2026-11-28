@@ -188,6 +188,7 @@ export function Presentation({
   onDecide,
   onUndo,
   onDetail,
+  initialLane = null,
 }: {
   review: ReviewResult
   session: string
@@ -205,6 +206,8 @@ export function Presentation({
   /** Quita el último veredicto y dice de qué paso era. */
   onUndo: () => number | null
   onDetail: () => void
+  /** El flujo con el que se empieza, si se eligió antes (desde «Comprender»). */
+  initialLane?: number | null
 }) {
   const story = review.storyline
   const refresh = useRefreshReview(session)
@@ -219,7 +222,7 @@ export function Presentation({
   const everySlide = useMemo(() => (story ? slidesOf(story, review.steps, () => true) : []), [story, review.steps])
   // Flujos independientes: elegir uno limita la presentación a sus pasos.
   const lanes = useMemo(() => lanesOf(review, flowsOf(review.steps)), [review])
-  const [lane, setLane] = useState<number | null>(null)
+  const [lane, setLane] = useState<number | null>(initialLane)
   const inLane = useMemo(() => (lane === null ? null : new Set(lanes[lane]?.steps ?? [])), [lane, lanes])
   const slides = useMemo(() => {
     if (!story) return []
