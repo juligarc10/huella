@@ -394,6 +394,7 @@ fn api(app: &mut App, method: &str, path: &str, params: &HashMap<String, String>
         ("POST", ["review", session, "learning"]) => record_check(app, session, body)?,
         ("POST", ["review", session, "understanding"]) => set_understanding(app, session, body)?,
         ("POST", ["review", session, "explanation"]) => save_explanation(app, session, body)?,
+        ("POST", ["review", session, "time"]) => add_time(app, session, body)?,
         ("POST", ["review", session, "guide", "check"]) => check_guide(app, session, body)?,
         ("POST", ["review", session, "ask"]) => return ask(app, session, body),
         ("POST", ["review", session, "ask", "clear"]) => clear_questions(app, session, body)?,
@@ -696,6 +697,7 @@ fn review(app: &mut App, session: &str) -> Result<Value> {
         }
     }
     value["teach_back"] = teach_back(app, &review.session_id, policy.teach_back, &triage)?;
+    value["times"] = json!(app.store.review_times(&review.session_id)?);
     value["policy"] = json!({
         "preset": policy.preset, "source": policy.source, "levels": policy.levels, "default": policy.default,
         "checkpoints": policy.checkpoints, "error": policy_error,
@@ -1381,6 +1383,22 @@ fn set_understanding(app: &mut App, session: &str, body: &str) -> Result<Value> 
     let (review, plan) = app.review.as_ref().context("revisión no cargada")?;
     let flow = plan.get(step).context("no hay ese paso")?;
     app.store.set_understanding(&review.session_id, &flow.key(review), &flow.content_hash(), state)?;
+    Ok(json!({"saved": true}))
+}
+
+/// Suma el tiempo que se pasó en un momento de «Comprender».
+fn add_time(app: &mut App, session: &str, body: &str) -> Result<Value> {
+    const MOMENTS: [&str; 6] = ["orient", "predict", "walk", "investigate", "check", "explain"];
+    let request: Value = serde_json::from_str(body).context("cuerpo JSON no válido")?;
+    let moment = request["moment"].as_str().filter(|moment| MOMENTS.contains(moment)).context("momento desconocido")?;
+    // Más de unas horas seguidas es una pestaña olvidada, no tiempo de revisión.
+    let seconds = request["seconds"].as_u64().map_or(0, |seconds| seconds.min(4 * 3600));
+    if seconds == 0 {
+        return Ok(json!({"saved": false}));
+    }
+    load_review(app, session)?;
+    let review_id = app.review.as_ref().map(|(review, _)| review.session_id.clone()).context("revisión no cargada")?;
+    app.store.add_review_time(&review_id, moment, u32::try_from(seconds).unwrap_or(u32::MAX))?;
     Ok(json!({"saved": true}))
 }
 
