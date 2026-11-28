@@ -122,6 +122,20 @@ pub struct Story {
     pub task_kind: String,
     /// Lo propio de su tipo de tarea.
     pub template: StoryTemplate,
+    /// Tests contados como ejemplos (dado, cuando, entonces): lo que debe pasar, antes de ver cómo.
+    pub examples: Vec<StoryTestExample>,
+}
+
+/// Un test contado como ejemplo: dado un estado, cuando pasa algo, entonces esto.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StoryTestExample {
+    pub title: String,
+    pub given: String,
+    pub when: String,
+    pub then: String,
+    /// El test que lo comprueba.
+    pub anchor: Option<Anchor>,
 }
 
 /// Lo que pide cada tipo de tarea, además del guion común. Cada uno usa sus campos.
@@ -311,6 +325,7 @@ impl Story {
             .chain(self.example.walk.iter_mut().filter_map(|walk| walk.anchor.as_mut()))
             .chain(self.scenarios.iter_mut().flat_map(|scenario| scenario.anchors.iter_mut()))
             .chain(self.template.reproduction.as_mut())
+            .chain(self.examples.iter_mut().filter_map(|example| example.anchor.as_mut()))
     }
 }
 
@@ -474,6 +489,35 @@ impl Template {
     }
 }
 
+/// Un test contado como ejemplo, con el paso del test.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct TestExample {
+    pub title: String,
+    pub given: String,
+    pub when: String,
+    pub then: String,
+    pub step: Option<usize>,
+}
+
+fn resolve_examples(
+    examples: Vec<StoryTestExample>,
+    review: &SessionReview,
+    plan: &[FlowStep],
+    repos: &[RepoRef],
+) -> Vec<TestExample> {
+    examples
+        .into_iter()
+        .filter(|example| !example.then.trim().is_empty())
+        .map(|example| TestExample {
+            step: example.anchor.as_ref().and_then(|anchor| steps_of(anchor, review, plan, repos).first().copied()),
+            title: example.title,
+            given: example.given,
+            when: example.when,
+            then: example.then,
+        })
+        .collect()
+}
+
 /// El tipo de una revisión: el declarado o, si no, por la rama de sus repositorios y su diff.
 fn kind_of(declared: &str, review: &SessionReview, repos: &[RepoRef]) -> crate::task_kind::TaskKind {
     let branch = repos.iter().find_map(|repo| crate::task::checked_out(Path::new(&repo.root)));
@@ -508,6 +552,8 @@ pub struct Storyline {
     /// El tipo de tarea: el declarado o, si no, el que se deduce de la rama y del diff.
     pub kind: crate::task_kind::TaskKind,
     pub template: Template,
+    /// Los tests como ejemplos, con el paso de cada uno.
+    pub examples: Vec<TestExample>,
     /// El cambio no es el mismo que cuando se escribió.
     pub stale: bool,
     /// Cuándo lo declaró el agente.
@@ -1048,6 +1094,14 @@ pub fn gaps(story: &Story, detail: Detail) -> Vec<String> {
         found.push("example: un caso concreto con datos de verdad, de principio a fin".to_owned());
     }
     found.extend(kind_gaps(story));
+    // Con tests, leer antes lo que deben comprobar da la expectativa para leer el código.
+    if story.examples.is_empty() && story.chapters.iter().any(|chapter| chapter.kind == TEST_KIND) {
+        found.push(
+            "examples: 1 a 3 tests contados como ejemplos (given, when, then y el ancla del test), los que mejor \
+             dicen qué debe pasar: se leen antes que la implementación"
+                .to_owned(),
+        );
+    }
     if detail.needs_concepts() && story.concepts.is_empty() {
         found.push("concepts: los términos del dominio y del código que hay que conocer".to_owned());
     }
@@ -1269,6 +1323,7 @@ pub fn resolve(
         risks: story.risks,
         kind: kind_of(&story.task_kind, review, repos),
         template: Template::resolve(story.template, review, plan, repos),
+        examples: resolve_examples(story.examples, review, plan, repos),
         stale,
         recorded_at: None,
     }
@@ -1462,6 +1517,7 @@ fn merge(mut stories: Vec<Story>) -> Story {
         if merged.template == StoryTemplate::default() {
             merged.template = story.template;
         }
+        merged.examples.extend(story.examples);
     }
     merged
 }
@@ -1906,6 +1962,7 @@ pub fn fallback(review: &SessionReview, plan: &[FlowStep], repos: &[RepoRef]) ->
         risks: Vec::new(),
         kind: kind_of("", review, &[]),
         template: Template::default(),
+        examples: Vec::new(),
         stale: false,
         recorded_at: None,
     }
@@ -2359,6 +2416,16 @@ mod tests {
         );
         assert!(missing(json!({"task_kind": "feature"})).is_empty(), "una funcionalidad no pide plantilla aparte");
         assert!(missing(json!({}))[0].starts_with("task_kind"));
+        // Con capítulos de tests, se piden los ejemplos que se leen antes de la implementación.
+        let with_tests = story(
+            json!({"task_kind": "feature", "chapters": [{"id": "C1", "title": "Tests", "kind": "test", "intent": "i"}]}),
+        );
+        assert!(gaps(&with_tests, Detail::Code).iter().any(|gap| gap.starts_with("examples:")));
+        let told = story(
+            json!({"task_kind": "feature", "chapters": [{"id": "C1", "title": "Tests", "kind": "test", "intent": "i"}],
+            "examples": [{"title": "t", "given": "g", "when": "w", "then": "t"}]}),
+        );
+        assert!(!gaps(&told, Detail::Code).iter().any(|gap| gap.starts_with("examples:")));
     }
 
     #[test]

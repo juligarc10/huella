@@ -68,6 +68,7 @@ Qué lleva:
   - `config`: `rollback` (qué cambia al ejecutar y cómo se deshace).
   - `migration`: `data` (qué datos toca, de qué tablas, cuántos) y `rollback`.
   - `feature` u `other`: solo el guion común.
+- **`examples`**: si hay tests, de 1 a 3 contados como ejemplos (`given`, `when`, `then` con datos de verdad y el ancla del test). Quien revisa los lee **antes** que la implementación, para saber qué debe pasar antes de ver cómo.
 - **`summary`, `before` y `after`**: qué hace el cambio, y cómo se comportaba el sistema antes y cómo ahora. Comportamiento, no código.
 - **`problem`, `impact` y `solution`**: el punto de partida contado para alguien de fuera. Qué fallaba o faltaba (como lo viviría quien usa el sistema), a quién o a qué afectaba y con qué consecuencias, y la idea de la solución en lenguaje llano con por qué se hizo así.
 - **`scenarios`**: 2 a 4 casos concretos con datos de verdad, el normal y los límites o errores («se paga un carrito vacío»): qué pasaba antes, qué pasa ahora y el código donde se decide. Huella los enseña lado a lado.

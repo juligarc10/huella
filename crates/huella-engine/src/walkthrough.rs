@@ -120,6 +120,17 @@ pub struct Stop {
     pub file: Option<String>,
     #[serde(default)]
     pub symbol: Option<String>,
+    /// Una pregunta para pensar antes de ver la parada (qué crees que hace o devuelve), con su respuesta.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub predict: Option<Predict>,
+}
+
+/// Predecir antes de ver: pensar qué va a pasar fija lo que se lee después.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Predict {
+    pub question: String,
+    pub answer: String,
 }
 
 /// Cómo se llega a una parada desde las anteriores.
@@ -324,6 +335,7 @@ fn assemble(plan: &[FlowStep], title: String, situation: String, order: &[usize]
             bridge: false,
             file: None,
             symbol: None,
+            predict: None,
         });
     }
     bridge_gaps(plan, &mut stops);
@@ -559,6 +571,7 @@ fn bridge_gaps(plan: &[FlowStep], stops: &mut Vec<Stop>) {
                 bridge: true,
                 file: None,
                 symbol: None,
+                predict: None,
             },
         );
     }
@@ -608,6 +621,7 @@ pub struct ToldStop {
     pub leaves: String,
     pub why: String,
     pub values: Vec<LineValue>,
+    pub predict: Option<Predict>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -793,6 +807,11 @@ pub fn declared(store: &Store, review: &SessionReview, plan: &[FlowStep]) -> Res
                 bridge: false,
                 file: Some(stop.file.clone()),
                 symbol: Some(stop.symbol.clone()),
+                // Una pregunta sin respuesta no sirve para comprobar nada.
+                predict: stop
+                    .predict
+                    .clone()
+                    .filter(|predict| !predict.question.trim().is_empty() && !predict.answer.trim().is_empty()),
             })
             .collect();
         bridge_gaps(plan, &mut stops);
@@ -1214,6 +1233,7 @@ export function registrar(texto: string) {
             bridge: false,
             file: None,
             symbol: None,
+            predict: None,
         };
         let mut stops = vec![stop(at("atacar")), stop(at("registrar"))];
         bridge_gaps(&plan, &mut stops);

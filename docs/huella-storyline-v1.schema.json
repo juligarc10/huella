@@ -510,6 +510,42 @@
           "description": "config o migration: cómo se deshace."
         }
       }
+    },
+    "examples": {
+      "type": "array",
+      "description": "1 a 3 tests contados como ejemplos: lo que debe pasar, para leerlo antes que la implementación. Los que mejor dicen qué hace el cambio.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "given",
+          "when",
+          "then"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Corto: «Carrito vacío», «Correo repetido»."
+          },
+          "given": {
+            "type": "string",
+            "description": "Dado: el estado de partida, con datos."
+          },
+          "when": {
+            "type": "string",
+            "description": "Cuando: lo que ocurre."
+          },
+          "then": {
+            "type": "string",
+            "description": "Entonces: lo que debe pasar."
+          },
+          "anchor": {
+            "$ref": "#/$defs/anchor",
+            "description": "El test que lo comprueba."
+          }
+        }
+      }
     }
   },
   "$defs": {

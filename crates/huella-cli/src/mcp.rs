@@ -283,6 +283,9 @@ fn walkthrough_tool() -> Value {
                     "does": {"type": "string", "description": "Qué hace este código con eso y por qué"},
                     "leaves": {"type": "string", "description": "Qué sale o qué cambia, con valores"},
                     "why": {"type": "string", "description": "Por qué se hace así (decisión), si lo hay"},
+                    "predict": {"type": "object", "description": "En las paradas que más enseñan (no en todas): una pregunta para pensar ANTES de ver esta parada, con los datos del caso («¿qué crees que devuelve aquí con un 7?»), y su respuesta. Quien revisa responde primero y luego la ve.",
+                        "properties": {"question": {"type": "string"}, "answer": {"type": "string"}},
+                        "required": ["question", "answer"]},
                     "values": {"type": "array", "maxItems": 8, "items": {"type": "object", "properties": {
                         "quote": {"type": "string", "description": "El texto exacto de una línea de ese símbolo"},
                         "value": {"type": "string", "description": "Lo que vale o decide ahí en el caso"},
