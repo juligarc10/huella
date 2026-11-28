@@ -62,6 +62,15 @@ export function ClassMark({ step, steps, className }: { step: ReviewStep; steps:
           · {at} de {same.length}
         </span>
       )}
+      {step.known && (
+        // Ya la revisaste: las ayudas sobran, lo que importa es lo nuevo.
+        <span
+          className="shrink-0 rounded-sm bg-brand/15 px-1 font-sans text-[11px] text-accent-foreground"
+          title={`La revisaste en ${step.known.reviews} ${step.known.reviews === 1 ? 'tarea' : 'tareas'} (la última, ${step.known.last.slice(0, 10)}): céntrate en lo que cambia ahora.`}
+        >
+          ya la conoces
+        </span>
+      )}
     </span>
   )
 }

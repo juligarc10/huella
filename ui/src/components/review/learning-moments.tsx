@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { StoredWalkthrough, Storyline } from '@/lib/api'
 
 type Walk = StoredWalkthrough['walkthrough']
+import { useRecordCheck } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 
 /**
@@ -15,6 +16,62 @@ import { cn } from '@/lib/utils'
  * - la traza del caso, parada a parada;
  * - ordenar el flujo (un ejercicio de Parsons) para comprobar que se entiende.
  */
+
+/** Términos que se repasan al empezar una revisión. */
+const REVIEWED_TERMS = 3
+
+/**
+ * Repaso al empezar (repetición espaciada): los términos que costaron en tareas
+ * anteriores vuelven unos días después, cuando recordarlos todavía cuesta un
+ * poco y por eso se fijan. Saberlo o no cuenta para la próxima vez.
+ */
+export function SpacedReview({ session, terms }: { session: string; terms: { term: string; meaning: string; known: number; missed: number }[] }) {
+  const record = useRecordCheck(session)
+  const [shown, setShown] = useState<Set<string>>(new Set())
+  const [answered, setAnswered] = useState<Set<string>>(new Set())
+  const shaky = terms.filter((term) => term.missed > term.known).slice(0, REVIEWED_TERMS)
+  if (shaky.length === 0) return null
+  const answer = (term: (typeof shaky)[number], verdict: 'yes' | 'no') => {
+    record.mutate({ question: `Repaso: ${term.term}`, verdict, terms: [{ term: term.term, meaning: term.meaning }] })
+    setAnswered(new Set([...answered, term.term]))
+  }
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border bg-card px-5 py-4" aria-label="Repaso">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <RotateCcw className="size-4 text-brand" aria-hidden="true" /> Repaso de tareas anteriores
+      </h3>
+      <p className="text-sm text-muted-foreground">Te costaron la última vez. Intenta recordarlos antes de mirar.</p>
+      <ul className="flex flex-col gap-2">
+        {shaky.map((term) => (
+          <li key={term.term} className="flex flex-wrap items-center gap-2 text-sm">
+            <span>
+              ¿Qué es <strong>{term.term}</strong>?
+            </span>
+            {shown.has(term.term) ? (
+              <>
+                <span className="answer-enter text-muted-foreground">{term.meaning}</span>
+                {!answered.has(term.term) && (
+                  <span className="flex gap-1">
+                    <Button size="sm" variant="outline" className="h-7" onClick={() => answer(term, 'yes')}>
+                      Lo sabía
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7" onClick={() => answer(term, 'no')}>
+                      Aún no
+                    </Button>
+                  </span>
+                )}
+              </>
+            ) : (
+              <Button size="sm" variant="ghost" className="h-7" onClick={() => setShown(new Set([...shown, term.term]))}>
+                Ver
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 /** Los tests como ejemplos (dado, cuando, entonces): qué debe pasar, antes de ver cómo. */
 export function TestExamples({ story, stepLink }: { story: Storyline; stepLink: (step: number) => ReactNode }) {

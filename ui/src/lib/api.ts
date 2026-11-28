@@ -298,6 +298,8 @@ export interface ReviewStep {
   verdict: Verdict | null
   /** Lo que dijiste entender de este paso, si fue con su código de ahora. */
   understanding?: Understanding | null
+  /** Su clase ya se revisó en otras tareas: en cuántas y cuándo fue la última. */
+  known?: { reviews: number; last: string } | null
   turn: number | null
   role: string
   depth: number

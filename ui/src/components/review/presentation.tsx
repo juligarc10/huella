@@ -23,7 +23,7 @@ import { FlowMap } from '@/components/review/flow-map'
 import { StoryBlocks } from '@/components/review/blocks'
 import { GuidePanel } from '@/components/review/guide'
 import { foldText, useSearchElsewhere } from '@/components/page-search'
-import { TestExamples } from '@/components/review/learning-moments'
+import { SpacedReview, TestExamples } from '@/components/review/learning-moments'
 import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
 import { FlowLanes, lanesOf } from '@/components/review/flow-lanes'
@@ -640,6 +640,8 @@ function Cover({
       <TestExamples story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
 
       <Objectives story={story} />
+
+      <SpacedReview session={session} terms={review.learning?.terms ?? []} />
 
       {flows}
 
