@@ -394,6 +394,7 @@ fn api(app: &mut App, method: &str, path: &str, params: &HashMap<String, String>
         ("POST", ["review", session, "learning"]) => record_check(app, session, body)?,
         ("POST", ["review", session, "understanding"]) => set_understanding(app, session, body)?,
         ("POST", ["review", session, "explanation"]) => save_explanation(app, session, body)?,
+        ("POST", ["review", session, "time"]) => add_time(app, session, body)?,
         ("POST", ["review", session, "guide", "check"]) => check_guide(app, session, body)?,
         ("POST", ["review", session, "ask"]) => return ask(app, session, body),
         ("POST", ["review", session, "ask", "clear"]) => clear_questions(app, session, body)?,
@@ -675,6 +676,7 @@ fn review(app: &mut App, session: &str) -> Result<Value> {
     let verdicts = app.store.review_verdicts(&review.session_id)?;
     // Lo que se dijo entender de cada paso, si fue con su contenido actual.
     let understood = app.store.understandings(&review.session_id)?;
+    let known = known_classes(app, &review.session_id)?;
     let mut comprehension = Comprehension::default();
     if let Some(steps) = value["steps"].as_array_mut() {
         for (index, (((step, flow), found), triaged)) in
@@ -687,6 +689,7 @@ fn review(app: &mut App, session: &str) -> Result<Value> {
             comprehension.count(triaged.level, verdict.is_some());
             step["verdict"] = json!(verdict);
             step["understanding"] = json!(understood_now(&understood, review, flow));
+            step["known"] = known_of(&known, review, flow);
             step["evidence"] = serde_json::to_value(found)?;
             step["triage"] = serde_json::to_value(triaged)?;
             step["guide"] = serde_json::to_value(guides.remove(&index))?;
@@ -694,6 +697,7 @@ fn review(app: &mut App, session: &str) -> Result<Value> {
         }
     }
     value["teach_back"] = teach_back(app, &review.session_id, policy.teach_back, &triage)?;
+    value["times"] = json!(app.store.review_times(&review.session_id)?);
     value["policy"] = json!({
         "preset": policy.preset, "source": policy.source, "levels": policy.levels, "default": policy.default,
         "checkpoints": policy.checkpoints, "error": policy_error,
@@ -720,16 +724,7 @@ fn review(app: &mut App, session: &str) -> Result<Value> {
         .cloned()
         .collect();
     value["code_asking"] = json!(code_asking);
-    let (follow_ups, hints) = huella_engine::review_loop::follow_up(&app.store, review)?;
-    value["follow_ups"] = json!(follow_ups.iter().map(|f| json!({
-        "session_id": f.session_id, "paths": f.paths, "last_at": f.last_at, "same_session": f.session_id == review.session_id,
-    })).collect::<Vec<_>>());
-    value["hints"] = json!(
-        hints
-            .iter()
-            .map(|h| json!({"id": h.id, "quote_gone": h.quote_gone, "edited_after": h.edited_after}))
-            .collect::<Vec<_>>()
-    );
+    add_follow_ups(app, review, &mut value)?;
     value["ask_model"] = json!(extractor_label(&app.model));
     value["ask_problem"] = json!(crate::model_problem(&app.model));
     value["ask_thinking"] = crate::settings::thinking_option(&app.model);
@@ -1296,7 +1291,53 @@ fn learning(app: &App, review_id: &str) -> Result<Value> {
     Ok(json!({"checks": checks, "terms": terms}))
 }
 
-/// Guarda la respuesta a una pregunta de comprobación y cuenta sus términos.
+/// Las sesiones que siguieron después de la revisión y las pistas de sus comentarios.
+fn add_follow_ups(app: &App, review: &SessionReview, value: &mut Value) -> Result<()> {
+    let (follow_ups, hints) = huella_engine::review_loop::follow_up(&app.store, review)?;
+    value["follow_ups"] = json!(follow_ups.iter().map(|f| json!({
+        "session_id": f.session_id, "paths": f.paths, "last_at": f.last_at, "same_session": f.session_id == review.session_id,
+    })).collect::<Vec<_>>());
+    value["hints"] = json!(
+        hints
+            .iter()
+            .map(|h| json!({"id": h.id, "quote_gone": h.quote_gone, "edited_after": h.edited_after}))
+            .collect::<Vec<_>>()
+    );
+    Ok(())
+}
+
+/// La clase de un paso dentro de su fichero (`ruta#Clase`), para reconocerla
+/// entre revisiones; sin símbolo, el fichero.
+fn class_key(path: &str, symbol: Option<&str>) -> String {
+    let class = symbol.and_then(|symbol| symbol.split(['.', '#', ':']).find(|part| !part.is_empty())).unwrap_or("");
+    format!("{path}#{class}")
+}
+
+/// Las clases que ya se revisaron en otras revisiones (aprobadas o entendidas):
+/// en cuántas y cuándo fue la última. Con eso se pueden dar por conocidas.
+fn known_classes(app: &App, review_id: &str) -> Result<HashMap<String, (BTreeSet<String>, String)>> {
+    let mut known: HashMap<String, (BTreeSet<String>, String)> = HashMap::new();
+    for (review, step_key, at) in app.store.known_steps(review_id)? {
+        // La clave del paso es `ruta#símbolo#papel`.
+        let mut parts = step_key.splitn(3, '#');
+        let (Some(path), Some(symbol)) = (parts.next(), parts.next()) else { continue };
+        let symbol = (symbol != "(otros)").then_some(symbol);
+        let entry = known.entry(class_key(path, symbol)).or_default();
+        entry.0.insert(review);
+        if at > entry.1 {
+            entry.1 = at;
+        }
+    }
+    Ok(known)
+}
+
+/// Si la clase de un paso ya se conoce de otras revisiones: en cuántas y la última vez.
+fn known_of(known: &HashMap<String, (BTreeSet<String>, String)>, review: &SessionReview, flow: &FlowStep) -> Value {
+    let key =
+        class_key(&review.files[flow.file].path, flow.symbol.as_ref().map(|symbol| symbol.qualified_name.as_str()));
+    known.get(&key).map_or(Value::Null, |(reviews, last)| json!({"reviews": reviews.len(), "last": last}))
+}
+
 /// Lo que se dijo entender de un paso, si fue con su contenido actual: si el
 /// código cambió después, ya no vale.
 fn understood_now<'a>(
@@ -1345,6 +1386,22 @@ fn set_understanding(app: &mut App, session: &str, body: &str) -> Result<Value> 
     Ok(json!({"saved": true}))
 }
 
+/// Suma el tiempo que se pasó en un momento de «Comprender».
+fn add_time(app: &mut App, session: &str, body: &str) -> Result<Value> {
+    const MOMENTS: [&str; 6] = ["orient", "predict", "walk", "investigate", "check", "explain"];
+    let request: Value = serde_json::from_str(body).context("cuerpo JSON no válido")?;
+    let moment = request["moment"].as_str().filter(|moment| MOMENTS.contains(moment)).context("momento desconocido")?;
+    // Más de unas horas seguidas es una pestaña olvidada, no tiempo de revisión.
+    let seconds = request["seconds"].as_u64().map_or(0, |seconds| seconds.min(4 * 3600));
+    if seconds == 0 {
+        return Ok(json!({"saved": false}));
+    }
+    load_review(app, session)?;
+    let review_id = app.review.as_ref().map(|(review, _)| review.session_id.clone()).context("revisión no cargada")?;
+    app.store.add_review_time(&review_id, moment, u32::try_from(seconds).unwrap_or(u32::MAX))?;
+    Ok(json!({"saved": true}))
+}
+
 /// La revisión explicada con tus palabras, o el motivo para saltártelo.
 fn save_explanation(app: &mut App, session: &str, body: &str) -> Result<Value> {
     let request: Value = serde_json::from_str(body).context("cuerpo JSON no válido")?;
@@ -1362,6 +1419,7 @@ fn save_explanation(app: &mut App, session: &str, body: &str) -> Result<Value> {
     Ok(json!({"saved": true}))
 }
 
+/// Guarda la respuesta a una pregunta de comprobación y cuenta sus términos.
 fn record_check(app: &mut App, session: &str, body: &str) -> Result<Value> {
     if !crate::config::get().review.learning.unwrap_or(true) {
         return Ok(json!({"saved": false}));

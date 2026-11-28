@@ -21,6 +21,7 @@ import { EvidencePanel } from '@/components/review/evidence'
 import { CoveragePanel } from '@/components/review/coverage'
 import { ImpactPanel } from '@/components/review/impact'
 import { ClassMark, classColor, classOf } from '@/components/review/class-mark'
+import { Comprehend } from '@/components/review/comprehend'
 import { ComprehensionBar, LevelMark, shownBy, TriageChips, type TriageFilter } from '@/components/review/triage'
 import { StepDiff } from '@/components/review/diff'
 import { TaskOverview, taskTitle } from '@/components/review/task'
@@ -45,13 +46,14 @@ import { cn, releaseFocus } from '@/lib/utils'
 
 const isUnexplained = (step: ReviewStep) => step.lines.some((line) => line.kind === 'added' && line.external)
 
-type Mode = 'presentation' | 'steps' | 'walk'
-const modes: Mode[] = ['presentation', 'steps', 'walk']
+type Mode = 'learn' | 'presentation' | 'steps' | 'walk'
+const modes: Mode[] = ['learn', 'presentation', 'steps', 'walk']
 // Tareas y sesiones recuerdan cada una su última vista.
 const modeKey = (task: boolean) => (task ? 'huella-modo-tarea' : 'huella-modo-sesion')
 
 function savedMode(task: boolean): Mode {
-  const fallback: Mode = task ? 'presentation' : 'steps'
+  // Una tarea se abre en «Comprender» (la sesión de comprensión); una sesión suelta, en pasos.
+  const fallback: Mode = task ? 'learn' : 'steps'
   try {
     const saved = localStorage.getItem(modeKey(task)) as Mode | null
     return saved && modes.includes(saved) ? saved : fallback
@@ -92,11 +94,12 @@ export function Review({
   const [mode, setMode] = useState<Mode>(() => review.default_view ?? savedMode(Boolean(review.task)))
   const canPresent = Boolean(review.task?.repos && review.storyline)
   const presenting = canPresent && mode === 'presentation'
+  const comprehending = canPresent && mode === 'learn'
   const walking = mode === 'walk'
   // Sin guion no hay presentación: se ve en pasos.
-  const view: Mode = mode === 'presentation' && !canPresent ? 'steps' : mode
+  const view: Mode = (mode === 'presentation' || mode === 'learn') && !canPresent ? 'steps' : mode
   // La vista guiada o la presentación ocupan la página: sin lista de pasos ni atajos de pasos.
-  const guided = presenting || walking
+  const guided = presenting || walking || comprehending
   const chooseMode = (next: Mode) => {
     setMode(next)
     try {
@@ -299,6 +302,35 @@ export function Review({
   // Una guía desfasada no señala líneas: pueden haberse movido.
   const anchored = step.guide && !step.guide.stale ? step.guide : null
 
+  // El recorrido y la presentación: solos o como momentos de «Comprender».
+  const walkView = (
+    <Walkthrough
+      review={review}
+      session={session}
+      onStep={(index) => {
+        chooseMode('steps')
+        go(index)
+      }}
+    />
+  )
+  const presentationView = (lane: number | null) => (
+    <Presentation
+      key={lane ?? 'todos'}
+      review={review}
+      session={session}
+      current={current}
+      onCurrent={go}
+      filter={filter}
+      onFilter={setFilter}
+      status={<ComprehensionBar comprehension={review.comprehension} policy={review.policy} filter={filter} onFilter={setFilter} compact />}
+      overview={review.task && <TaskOverview task={review.task} session={session} onSetup={onTaskSetup} />}
+      onDecide={giveVerdicts}
+      onUndo={undoVerdict}
+      onDetail={() => chooseMode('steps')}
+      initialLane={lane}
+    />
+  )
+
   return (
     <>
       {/* La revisión usa todo el ancho: el marco de la aplicación lo mira. */}
@@ -331,6 +363,11 @@ export function Review({
                 variant="outline"
                 aria-label="Cómo revisar"
               >
+                {canPresent && (
+                  <ToggleGroupItem value="learn" className="min-h-11 px-3" title="La revisión en seis momentos: orientar, predecir, recorrer, investigar, comprobar y explicar">
+                    Comprender
+                  </ToggleGroupItem>
+                )}
                 {canPresent && (
                   <ToggleGroupItem value="presentation" className="min-h-11 px-3">
                     Presentación
@@ -414,29 +451,21 @@ export function Review({
         </div>
       )}
 
-      {walking ? (
-        <Walkthrough
+      {comprehending ? (
+        <Comprehend
           review={review}
           session={session}
+          walk={walkView}
+          investigate={presentationView}
           onStep={(index) => {
             chooseMode('steps')
             go(index)
           }}
         />
+      ) : walking ? (
+        walkView
       ) : presenting ? (
-        <Presentation
-          review={review}
-          session={session}
-          current={current}
-          onCurrent={go}
-          filter={filter}
-          onFilter={setFilter}
-          status={<ComprehensionBar comprehension={review.comprehension} policy={review.policy} filter={filter} onFilter={setFilter} compact />}
-          overview={review.task && <TaskOverview task={review.task} session={session} onSetup={onTaskSetup} />}
-          onDecide={giveVerdicts}
-          onUndo={undoVerdict}
-          onDetail={() => chooseMode('steps')}
-        />
+        presentationView(null)
       ) : (
         <div className="flex flex-wrap items-start gap-5">
           <nav aria-label="Turnos y pasos" className="min-w-0 flex-[1_1_300px] lg:sticky lg:top-6">

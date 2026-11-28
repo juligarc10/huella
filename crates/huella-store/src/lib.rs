@@ -5,7 +5,7 @@
 //! identifican por el id del evento del agente, así que volver a indexar la
 //! misma transcripción no duplica nada.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use huella_core::redact::{REDACTION_VERSION, redact};
@@ -502,6 +502,16 @@ const MIGRATIONS: &[&str] = &[
         text            TEXT NOT NULL,
         skipped         TEXT,
         created_at      TEXT NOT NULL
+    );
+",
+    // 31: cuánto tiempo se pasa en cada momento de «Comprender», en local: para
+    // saber qué ayuda de verdad a entender y qué sobra.
+    r"
+    CREATE TABLE review_time (
+        review_id       TEXT NOT NULL,
+        moment          TEXT NOT NULL,
+        seconds         INTEGER NOT NULL,
+        PRIMARY KEY (review_id, moment)
     );
 ",
 ];
@@ -2529,6 +2539,48 @@ impl Store {
         Ok(())
     }
 
+    /// Suma tiempo a un momento de una revisión.
+    ///
+    /// # Errors
+    /// Si falla la escritura.
+    pub fn add_review_time(&self, review_id: &str, moment: &str, seconds: u32) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO review_time (review_id, moment, seconds) VALUES (?1, ?2, ?3)
+             ON CONFLICT(review_id, moment) DO UPDATE SET seconds = seconds + excluded.seconds",
+            params![review_id, moment, seconds],
+        )?;
+        Ok(())
+    }
+
+    /// Cuánto tiempo se ha pasado en cada momento de una revisión, en segundos.
+    ///
+    /// # Errors
+    /// Si falla la consulta.
+    pub fn review_times(&self, review_id: &str) -> Result<BTreeMap<String, u64>> {
+        let mut statement = self.conn.prepare_cached("SELECT moment, seconds FROM review_time WHERE review_id = ?1")?;
+        let rows = statement.query_map([review_id], |row| {
+            let seconds: i64 = row.get(1)?;
+            Ok((row.get(0)?, u64::try_from(seconds).unwrap_or_default()))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Lo que se conoce de otras revisiones: los pasos que se aprobaron o se
+    /// dijo entender, como (revisión, clave del paso, cuándo). Con eso se sabe
+    /// qué clases ya se han revisado antes y se pueden dar por conocidas.
+    ///
+    /// # Errors
+    /// Si falla la consulta.
+    pub fn known_steps(&self, except_review: &str) -> Result<Vec<(String, String, String)>> {
+        let mut statement = self.conn.prepare_cached(
+            "SELECT session_id, step_key, reviewed_at FROM review_mark WHERE session_id != ?1 AND verdict = 'ok'
+             UNION
+             SELECT review_id, step_key, updated_at FROM review_understanding WHERE review_id != ?1 AND state = 'clear'",
+        )?;
+        let rows = statement.query_map([except_review], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
     /// La explicación de una revisión con las palabras de quien revisa: (texto,
     /// motivo si se la saltó, cuándo).
     ///
@@ -4130,6 +4182,20 @@ mod tests {
         let (text, skipped, _) = requests.review_explanation("task:T-1").unwrap().unwrap();
         assert_eq!((text.as_str(), skipped), ("Recorta el email al guardarlo.", None));
         assert_eq!(requests.review_explanation("otra").unwrap(), None);
+        // Lo conocido de otras revisiones: lo entendido (y lo aprobado), nunca la revisión actual ni las dudas.
+        requests.set_understanding("task:T-2", "a#h", "h1", Some("doubt")).unwrap();
+        let known = requests.known_steps("task:T-2").unwrap();
+        assert_eq!(
+            known.iter().map(|(review, key, _)| (review.as_str(), key.as_str())).collect::<Vec<_>>(),
+            vec![("task:T-1", "a#f")]
+        );
+        assert!(requests.known_steps("task:T-1").unwrap().is_empty(), "la propia revisión no cuenta");
+        // El tiempo de cada momento se va sumando.
+        requests.add_review_time("task:T-1", "walk", 90).unwrap();
+        requests.add_review_time("task:T-1", "walk", 30).unwrap();
+        requests.add_review_time("task:T-1", "orient", 20).unwrap();
+        let times = requests.review_times("task:T-1").unwrap();
+        assert_eq!((times["walk"], times["orient"]), (120, 20));
         let asked = requests.record_requests("s1").unwrap();
         assert_eq!((asked["paso"].as_str(), asked["guion"].as_str()), ("h2", "c1"));
         assert!(requests.record_requests("otra").unwrap().is_empty());

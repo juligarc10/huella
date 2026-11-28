@@ -23,6 +23,7 @@ import { FlowMap } from '@/components/review/flow-map'
 import { StoryBlocks } from '@/components/review/blocks'
 import { GuidePanel } from '@/components/review/guide'
 import { foldText, useSearchElsewhere } from '@/components/page-search'
+import { SpacedReview, TestExamples } from '@/components/review/learning-moments'
 import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
 import { FlowLanes, lanesOf } from '@/components/review/flow-lanes'
@@ -187,6 +188,7 @@ export function Presentation({
   onDecide,
   onUndo,
   onDetail,
+  initialLane = null,
 }: {
   review: ReviewResult
   session: string
@@ -204,6 +206,8 @@ export function Presentation({
   /** Quita el último veredicto y dice de qué paso era. */
   onUndo: () => number | null
   onDetail: () => void
+  /** El flujo con el que se empieza, si se eligió antes (desde «Comprender»). */
+  initialLane?: number | null
 }) {
   const story = review.storyline
   const refresh = useRefreshReview(session)
@@ -218,7 +222,7 @@ export function Presentation({
   const everySlide = useMemo(() => (story ? slidesOf(story, review.steps, () => true) : []), [story, review.steps])
   // Flujos independientes: elegir uno limita la presentación a sus pasos.
   const lanes = useMemo(() => lanesOf(review, flowsOf(review.steps)), [review])
-  const [lane, setLane] = useState<number | null>(null)
+  const [lane, setLane] = useState<number | null>(initialLane)
   const inLane = useMemo(() => (lane === null ? null : new Set(lanes[lane]?.steps ?? [])), [lane, lanes])
   const slides = useMemo(() => {
     if (!story) return []
@@ -636,7 +640,11 @@ function Cover({
 
       <TaskTemplate story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
 
+      <TestExamples story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
+
       <Objectives story={story} />
+
+      <SpacedReview session={session} terms={review.learning?.terms ?? []} />
 
       {flows}
 

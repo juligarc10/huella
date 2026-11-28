@@ -23,6 +23,7 @@ import { Mono, Panel } from '@/components/bits'
 import { StoryBlocks } from '@/components/review/blocks'
 import { ClassMark, classColor, classOf } from '@/components/review/class-mark'
 import { StepDiff } from '@/components/review/diff'
+import { OrderTheFlow, PredictCard, TraceTable } from '@/components/review/learning-moments'
 import { LineScope } from '@/components/review/line-links'
 import { WithTerms } from '@/components/review/idea-parts'
 import { ThinkMore } from '@/components/review/think-more'
@@ -793,6 +794,8 @@ function StopScene({
         Parada {position + 1} de {walk.stops.length} · <Mono className="text-foreground">{stepName(step)}</Mono>
       </p>
       <CallStack review={review} walk={walk} position={position} onStop={onStop} />
+      {stop.predict && beat === 0 && <PredictCard key={position} question={stop.predict.question} answer={stop.predict.answer} />}
+      <TraceTable walk={walk} position={position} name={(index) => stopTitle(walk.stops[index], review.steps[walk.stops[index].step])} />
       <HopCard review={review} walk={walk} stop={stop} position={position} step={step} spot={beat === 0} onStop={onStop} />
       {stop.transition && (
         <p className="flex max-w-prose gap-2 text-[15px] leading-relaxed text-muted-foreground italic">
@@ -1206,6 +1209,7 @@ function CheckMoment({
   return (
     <Panel className="flex max-w-4xl flex-col gap-4">
       <h2 className="text-xl font-semibold">¿Podrías explicárselo a otra persona?</h2>
+      <OrderTheFlow walk={walk} name={(index) => stopTitle(walk.stops[index], review.steps[walk.stops[index].step])} />
       <p className="text-sm text-muted-foreground">Piensa la respuesta antes de mirarla. Si no la sabías, te llevo a la parada donde se ve.</p>
       {walk.checks.length === 0 ? (
         <p className="text-sm text-muted-foreground">Esta lectura no trae preguntas: rehazla para que las incluya.</p>

@@ -168,9 +168,16 @@ El segundo pilar es el **conocimiento acumulado por repositorio**: lo que has en
 responder», «Lo entiendo / Tengo dudas» aparte del veredicto y la explicación con tus palabras al cerrar
 (migración 30).
 
-**Fase B:** los tests como ejemplos Given/When/Then, la predicción antes de cada llamada, la tabla de traza,
-«¿qué se rompe si…?» y ordenar el flujo. **Fase C:** el conocimiento acumulado. **Fase D:** la sección
-«Comprender» y medir.
+**Fases B, C y D, hechas** (rama `feature/aprendizaje-fases-bcd`):
+- **B:** los tests como ejemplos (`examples` en el guion), predecir antes de una parada (`predict` en
+  `huella_walkthrough`), la traza del caso, «¿qué se rompería sin esto?» antes de leerlo y ordenar el flujo.
+- **C:** «ya la conoces» en las clases revisadas en otras tareas, y el repaso de los términos que costaron.
+- **D:** «Comprender», la vista por defecto de una tarea, y el tiempo de cada momento medido en local
+  (migración 31).
+
+**Siguiente:** probarlo con una tarea real (que el agente escriba ejemplos, predicciones y plantilla) y, con el
+tiempo medido, decidir cuándo quitar Presentación y Recorrido. Pendiente: un mapa del conocimiento por
+repositorio (qué clases, reglas y términos has entendido), útil también para incorporar a alguien nuevo.
 
 ### 2b. La revisión como aprendizaje (propuesta, 2026-11-28)
 

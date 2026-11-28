@@ -169,7 +169,7 @@ fn save_in(path: &std::path::Path, body: &str) -> Result<()> {
             },
             "view" => match plain(value, "la vista", 20)?.as_deref() {
                 None | Some("last") => None,
-                Some(view @ ("steps" | "presentation" | "walk")) => Some(view.into()),
+                Some(view @ ("learn" | "steps" | "presentation" | "walk")) => Some(view.into()),
                 Some(_) => bail!("vista desconocida"),
             },
             // Recordar está activado por defecto: lo que se guarda es «no».

@@ -1,0 +1,244 @@
+import { ArrowLeft, ArrowRight, Compass, FlaskConical, ListChecks, MessageSquareText, Route, Search } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+
+import { ClassMark } from '@/components/review/class-mark'
+import { FlowLanes, lanesOf } from '@/components/review/flow-lanes'
+import { BreaksQuiz, Checks } from '@/components/review/idea-parts'
+import { OrderTheFlow, PredictCard, SpacedReview, TestExamples } from '@/components/review/learning-moments'
+import { ProblemToSolution } from '@/components/review/problem'
+import { RecordCoverage } from '@/components/review/record-coverage'
+import { Objectives, TaskKindChip, TaskTemplate } from '@/components/review/task-template'
+import { TeachBackPanel } from '@/components/review/teach-back'
+import { Button } from '@/components/ui/button'
+import type { ReviewResult } from '@/lib/api'
+import { flowsOf } from '@/lib/flows'
+import { useReviewTime } from '@/lib/queries'
+import { cn } from '@/lib/utils'
+
+/**
+ * «Comprender»: la revisión como una sesión de comprensión en seis momentos
+ * (PRIMM: predecir, ejecutar, investigar, modificar), en lugar de vistas
+ * paralelas entre las que repartir la atención:
+ *
+ * 1. Orientar: de qué va, qué tipo de tarea es, qué vas a aprender, los flujos.
+ * 2. Predecir: qué debe pasar según los tests, y qué esperas del recorrido.
+ * 3. Recorrer: el caso seguido por el código en orden de ejecución.
+ * 4. Investigar: el detalle, idea a idea, con su código.
+ * 5. Comprobar: ordenar el flujo, qué se rompería, las preguntas.
+ * 6. Explicar y decidir: con tus palabras, tus dudas, el veredicto.
+ *
+ * Reutiliza las piezas de siempre: el recorrido y la presentación llegan hechos.
+ */
+
+const MOMENTS = [
+  { id: 'orient', label: 'Orientar', icon: Compass },
+  { id: 'predict', label: 'Predecir', icon: FlaskConical },
+  { id: 'walk', label: 'Recorrer', icon: Route },
+  { id: 'investigate', label: 'Investigar', icon: Search },
+  { id: 'check', label: 'Comprobar', icon: ListChecks },
+  { id: 'explain', label: 'Explicar y decidir', icon: MessageSquareText },
+] as const
+
+type Moment = (typeof MOMENTS)[number]['id']
+
+/** Cuánto llevas en cada momento: para ver dónde se va el tiempo y qué ayuda. */
+function TimeSpent({ times }: { times: Record<string, number> }) {
+  const shown = MOMENTS.filter((item) => (times[item.id] ?? 0) >= 30)
+  if (shown.length === 0) return null
+  const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60))
+  return (
+    <p className="text-xs text-muted-foreground">
+      Tu tiempo en esta revisión:{' '}
+      {shown.map((item) => `${item.label.toLowerCase()} ${minutes(times[item.id])} min`).join(' · ')}
+    </p>
+  )
+}
+
+export function Comprehend({
+  review,
+  session,
+  walk,
+  investigate,
+  onStep,
+}: {
+  review: ReviewResult
+  session: string
+  /** El recorrido guiado, ya montado. */
+  walk: ReactNode
+  /** La presentación idea a idea, empezando por el flujo elegido. */
+  investigate: (lane: number | null) => ReactNode
+  /** Ir a un paso (en la vista por pasos). */
+  onStep: (index: number) => void
+}) {
+  const story = review.storyline
+  const [moment, setMoment] = useState<Moment>('orient')
+  const [lane, setLane] = useState<number | null>(null)
+  const lanes = useMemo(() => lanesOf(review, flowsOf(review.steps)), [review])
+  const position = MOMENTS.findIndex((item) => item.id === moment)
+  // Medir en local cuánto se pasa en cada momento: dice qué ayuda de verdad.
+  const { mutate: saveTime } = useReviewTime(session)
+  const since = useRef(0)
+  const spent = useRef<Moment>('orient')
+  const flush = useCallback(() => {
+    const seconds = Math.round((Date.now() - since.current) / 1000)
+    if (since.current > 0 && seconds > 0) saveTime({ moment: spent.current, seconds })
+    since.current = Date.now()
+  }, [saveTime])
+  // Se empieza a contar al abrir y, al salir de «Comprender», lo del momento actual también cuenta.
+  useEffect(() => {
+    since.current = Date.now()
+    return () => flush()
+  }, [flush])
+  const go = (to: number) => {
+    const next = MOMENTS[Math.min(Math.max(to, 0), MOMENTS.length - 1)]
+    flush()
+    spent.current = next.id
+    setMoment(next.id)
+    window.scrollTo({ top: 0 })
+  }
+  if (!story) return null
+  const walkData = review.walkthrough?.walkthrough ?? null
+  const stepLink = (index: number) => {
+    const step = review.steps[index]
+    if (!step) return null
+    return (
+      <button key={index} type="button" onClick={() => onStep(index)} className="rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <ClassMark step={step} steps={review.steps} />
+      </button>
+    )
+  }
+  const ideas = story.chapters.filter((chapter) => chapter.kind !== 'test').flatMap((chapter) => chapter.ideas)
+  const doubts = review.steps.filter((step) => step.understanding === 'doubt')
+  const pending = review.steps.filter((step) => step.triage.level === 'must' && !step.verdict)
+
+  return (
+    <div className="flex flex-col gap-6">
+      <nav aria-label="Momentos de la revisión" className="flex flex-wrap gap-1.5">
+        {MOMENTS.map((item, index) => {
+          const Icon = item.icon
+          return (
+            <Button
+              key={item.id}
+              variant={item.id === moment ? 'default' : 'outline'}
+              size="sm"
+              aria-current={item.id === moment ? 'step' : undefined}
+              onClick={() => go(index)}
+              className={cn(index < position && 'text-muted-foreground')}
+            >
+              <span className="tabular-nums">{index + 1}.</span> <Icon aria-hidden="true" /> {item.label}
+            </Button>
+          )
+        })}
+      </nav>
+
+      {moment === 'orient' && (
+        <div className="flex flex-col gap-6">
+          <header className="flex flex-col gap-3">
+            <TaskKindChip kind={story.kind} />
+            {story.summary && <p className="max-w-[58ch] text-2xl leading-snug font-medium tracking-tight text-balance">{story.summary}</p>}
+          </header>
+          <ProblemToSolution story={story} />
+          <TaskTemplate story={story} stepLink={stepLink} />
+          <Objectives story={story} />
+          <FlowLanes review={review} lanes={lanes} active={lane} onPick={setLane} />
+          <SpacedReview session={session} terms={review.learning?.terms ?? []} />
+          <RecordCoverage review={review} stepLink={stepLink} />
+        </div>
+      )}
+
+      {moment === 'predict' && (
+        <div className="flex flex-col gap-6">
+          <p className="max-w-prose text-[15px] text-muted-foreground">
+            Antes de ver el código: qué debe pasar y qué esperas encontrar. Lo que predices y luego compruebas se queda mucho mejor que lo
+            que solo lees.
+          </p>
+          <TestExamples story={story} stepLink={stepLink} />
+          {walkData?.stops.some((stop) => stop.predict) && (
+            <section className="flex flex-col gap-2" aria-label="Lo que vas a ver en el recorrido">
+              <h3 className="text-sm font-semibold">Piensa antes de recorrerlo</h3>
+              {walkData.stops.flatMap((stop, index) =>
+                stop.predict ? [<PredictCard key={index} question={stop.predict.question} answer={stop.predict.answer} />] : [],
+              )}
+            </section>
+          )}
+          {story.examples.length === 0 && !walkData?.stops.some((stop) => stop.predict) && (
+            <p className="text-sm text-muted-foreground">
+              El agente no contó los tests como ejemplos ni preguntas para predecir: lee los objetivos de «Orientar» y sigue.
+            </p>
+          )}
+        </div>
+      )}
+
+      {moment === 'walk' && walk}
+
+      {moment === 'investigate' && investigate(lane)}
+
+      {moment === 'check' && (
+        <div className="flex flex-col gap-6">
+          {walkData && <OrderTheFlow walk={walkData} name={(index) => walkData.stops[index]?.title || `Parada ${index + 1}`} />}
+          {ideas.some((idea) => idea.breaks.trim()) && (
+            <section className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3" aria-label="Qué se rompería">
+              <h3 className="text-sm font-semibold">¿Qué se rompería sin esto?</h3>
+              <dl className="flex flex-col gap-3">
+                {ideas
+                  .filter((idea) => idea.breaks.trim())
+                  .slice(0, 5)
+                  .map((idea) => (
+                    <div key={idea.title} className="flex flex-col gap-1">
+                      <span className="text-sm font-medium">{idea.title}</span>
+                      <BreaksQuiz text={idea.breaks} concepts={story.concepts} />
+                    </div>
+                  ))}
+              </dl>
+            </section>
+          )}
+          <Checks checks={story.chapters.flatMap((chapter) => chapter.checks)} />
+        </div>
+      )}
+
+      {moment === 'explain' && (
+        <div className="flex flex-col gap-5">
+          {doubts.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm">
+                <strong className="text-warn">{doubts.length}</strong> pasos con dudas: resuélvelas antes de aprobar.
+              </p>
+              <div className="flex flex-wrap gap-1.5">{doubts.map((step) => stepLink(step.index))}</div>
+            </div>
+          )}
+          {pending.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm">
+                <strong className="text-destructive">{pending.length}</strong> pasos obligatorios sin veredicto:
+              </p>
+              <div className="flex flex-wrap gap-1.5">{pending.map((step) => stepLink(step.index))}</div>
+            </div>
+          )}
+          <TeachBackPanel review={review} story={story} session={session} />
+          <TimeSpent times={review.times ?? {}} />
+          <p className="text-sm text-muted-foreground">Cuando esté todo, aprueba la revisión o pide cambios desde arriba.</p>
+        </div>
+      )}
+
+      {moment !== 'walk' && moment !== 'investigate' && (
+        <nav className="flex items-center gap-2 border-t pt-4" aria-label="Avanzar">
+          <Button variant="outline" onClick={() => go(position - 1)} disabled={position === 0} aria-label="Momento anterior">
+            <ArrowLeft aria-hidden="true" />
+          </Button>
+          {position < MOMENTS.length - 1 && (
+            <Button className="ml-auto" onClick={() => go(position + 1)}>
+              Sigue: {MOMENTS[position + 1].label} <ArrowRight aria-hidden="true" />
+            </Button>
+          )}
+        </nav>
+      )}
+      {(moment === 'walk' || moment === 'investigate') && (
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={() => go(position + 1)}>
+            Sigue: {MOMENTS[position + 1].label} <ArrowRight aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
