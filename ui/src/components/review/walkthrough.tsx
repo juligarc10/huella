@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Mono, Panel } from '@/components/bits'
 import { StoryBlocks } from '@/components/review/blocks'
+import { ClassMark } from '@/components/review/class-mark'
 import { StepDiff } from '@/components/review/diff'
 import { LineScope } from '@/components/review/line-links'
 import { WithTerms } from '@/components/review/idea-parts'
@@ -761,6 +762,7 @@ function StopScene({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm">
+        <ClassMark step={step} steps={review.steps} />
         <Mono className="min-w-0 text-xs break-all text-muted-foreground">{step.display_path}</Mono>
         <span className="text-xs text-muted-foreground">
           · {keys.length} {keys.length === 1 ? 'línea clave' : 'líneas clave'} con su valor en el caso

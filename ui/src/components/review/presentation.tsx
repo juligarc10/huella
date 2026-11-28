@@ -24,6 +24,7 @@ import { StoryBlocks } from '@/components/review/blocks'
 import { GuidePanel } from '@/components/review/guide'
 import { foldText, useSearchElsewhere } from '@/components/page-search'
 import { LineScope } from '@/components/review/line-links'
+import { ClassMark } from '@/components/review/class-mark'
 import { RecordCoverage } from '@/components/review/record-coverage'
 import { AuditPanel, CheckFirst, Checks, findingsFor, IdeaExplanation, IdeaWarnings, Points, ScenarioChips } from '@/components/review/idea-parts'
 import { ProblemToSolution, Scenarios } from '@/components/review/problem'
@@ -910,16 +911,29 @@ function IdeaSlide({
           const marks = new Map(
             idea.points.flatMap((point, number) => (point.step === step.index && point.line !== null ? [[point.line, number + 1] as const] : [])),
           )
+          // El mismo código en una idea anterior: se dice, para no perder el hilo.
+          const before = story.chapters
+            .flatMap((other, at) => other.ideas.map((item, position) => ({ item, at, position })))
+            .find(
+              ({ item, at, position }) =>
+                (at < slide.chapter || (at === slide.chapter && position < slide.idea)) && item.steps.includes(step.index),
+            )
           return (
-            <IdeaCode
-              key={step.key}
-              review={review}
-              session={session}
-              step={step}
-              peekHint={index === 0}
-              marks={marks}
-              essentials={marks.size > 0 ? [...marks.keys()] : undefined}
-            />
+            <div key={step.key} className="flex flex-col gap-1.5">
+              {before && (
+                <p className="text-xs text-muted-foreground">
+                  Este código ya salió en «{before.item.title}»: aquí se ve otra parte de él.
+                </p>
+              )}
+              <IdeaCode
+                review={review}
+                session={session}
+                step={step}
+                peekHint={index === 0}
+                marks={marks}
+                essentials={marks.size > 0 ? [...marks.keys()] : undefined}
+              />
+            </div>
           )
         })}
       </div>
@@ -1014,7 +1028,7 @@ function IdeaCode({
     <section className="flex min-w-0 flex-col gap-2" aria-label={stepName(step)}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span aria-hidden="true" className={cn('size-2 rounded-full', step.verdict ? verdictDot[step.verdict] : 'border border-muted-foreground/60')} />
-        <Mono className="text-sm font-semibold">{stepName(step)}</Mono>
+        <ClassMark step={step} steps={review.steps} className="text-sm" />
         <Mono className="text-xs text-muted-foreground">{step.display_path}</Mono>
         <LevelMark level={step.triage.level} />
         <UnderstandLinks path={step.path} symbol={step.symbol} className="ml-auto text-xs text-muted-foreground" />

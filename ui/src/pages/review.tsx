@@ -20,6 +20,7 @@ import { AskPanel } from '@/components/review/ask-panel'
 import { EvidencePanel } from '@/components/review/evidence'
 import { CoveragePanel } from '@/components/review/coverage'
 import { ImpactPanel } from '@/components/review/impact'
+import { ClassMark, classColor, classOf } from '@/components/review/class-mark'
 import { ComprehensionBar, LevelMark, shownBy, TriageChips, type TriageFilter } from '@/components/review/triage'
 import { StepDiff } from '@/components/review/diff'
 import { TaskOverview, taskTitle } from '@/components/review/task'
@@ -467,7 +468,9 @@ export function Review({
                                         : 'border-2 border-muted-foreground/60',
                                   )}
                                 />
-                                <span className="truncate font-mono text-[13px]">{s.symbol ?? baseName(s.path)}</span>
+                                <span className="truncate font-mono text-[13px]" style={{ boxShadow: `inset 0 -2px 0 ${classColor(classOf(s), 0.55)}` }}>
+                                  {s.symbol ?? baseName(s.path)}
+                                </span>
                                 <LevelMark level={s.triage.level} />
                                 {count > 0 && (
                                   <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-warn" aria-label={`${count} comentarios abiertos`}>
@@ -526,6 +529,7 @@ export function Review({
                   Paso {position >= 0 ? position + 1 : step.index + 1} de {position >= 0 ? sequence.length : steps.length}
                 </span>
                 <span>·</span>
+                <ClassMark step={step} steps={review.steps} />
                 <Mono>{step.display_path}</Mono>
                 <Button
                   variant="ghost"
