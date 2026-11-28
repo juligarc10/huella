@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { CircleAlert, ClipboardList, FolderPlus, Loader2, Plus, RefreshCw, Search, Sparkles, Trash2 } from 'lucide-react'
+import { CircleAlert, ClipboardList, Code2, FolderPlus, Loader2, Plus, RefreshCw, Search, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
@@ -22,7 +22,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ReviewStatus, TaskDetail, TaskSummary } from '@/lib/api'
 import { dateTime, reviewStatusLabel } from '@/lib/format'
-import { useAddTaskRepo, useCreateTask, useDeleteTask, useRemoveTaskRepo, useReview, useSetTaskTarget, useTask, useTasks } from '@/lib/queries'
+import { useAddTaskRepo, useCreateTask, useDeleteTask, useRemoveTaskRepo, useReview, useSetTaskTarget, useTask, useTaskWorkspace, useTasks } from '@/lib/queries'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Review } from '@/pages/review'
 
@@ -340,6 +341,7 @@ function TaskSetup({ task, onDone }: { task: TaskDetail; onDone?: () => void }) 
             <Button variant="outline" size="lg" className="min-h-11" onClick={() => setFetch(true)} disabled={fresh.isFetching}>
               <RefreshCw className={cn(fresh.isFetching && 'animate-spin')} aria-hidden="true" /> Traer el remoto
             </Button>
+            <IdeWorkspace taskKey={task.key} />
             <DeleteTaskDialog taskKey={task.key} />
             {onDone && (
               <Button size="lg" className="min-h-11" onClick={onDone}>
@@ -424,6 +426,63 @@ function TaskSetup({ task, onDone }: { task: TaskDetail; onDone?: () => void }) 
 }
 
 /** Borrar una tarea, tras confirmarlo: sale de la lista; las ramas no se tocan. */
+/**
+ * La tarea en un worktree aparte de cada repositorio, como cambios sin commitear:
+ * se revisa con las herramientas de git del IDE sin tocar la copia de trabajo.
+ */
+function IdeWorkspace({ taskKey }: { taskKey: string }) {
+  const workspace = useTaskWorkspace(taskKey)
+  const [open, setOpen] = useState(false)
+  const repos = workspace.data?.repos ?? []
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="lg" className="min-h-11" onClick={() => workspace.mutate(false)}>
+          <Code2 aria-hidden="true" /> Preparar para el IDE
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>La tarea, lista para el IDE</DialogTitle>
+          <DialogDescription>
+            En cada repositorio, un worktree aparte con lo que añade la tarea como cambios sin commitear: ábrelo en IntelliJ, Zed o VS
+            Code y usa su vista de cambios. Tu copia de trabajo no se toca.
+          </DialogDescription>
+        </DialogHeader>
+        {workspace.isPending && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Preparando…
+          </p>
+        )}
+        <ul className="flex flex-col gap-2 text-sm">
+          {repos.map((repo) => (
+            <li key={repo.path} className="flex flex-col gap-1 rounded-lg border px-3 py-2">
+              <span>
+                <strong>{repo.files}</strong> ficheros de <Mono>{repo.branch}</Mono> respecto a <Mono>{repo.base}</Mono>
+              </span>
+              <span className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded bg-muted px-1.5 py-0.5 text-xs" title={repo.path}>
+                  idea {repo.path}
+                </code>
+                <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(repo.path).then(() => toast.success('Ruta copiada'))}>
+                  Copiar ruta
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {repos.length > 0 && (
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => workspace.mutate(true, { onSuccess: () => setOpen(false) })}>
+              Quitar los worktrees
+            </Button>
+          </DialogFooter>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function DeleteTaskDialog({ taskKey }: { taskKey: string }) {
   const [open, setOpen] = useState(false)
   const remove = useDeleteTask()

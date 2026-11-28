@@ -1,6 +1,7 @@
 import { MessageCircleQuestion, MessageSquarePlus, X } from 'lucide-react'
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type MouseEvent } from 'react'
 
+import { classColor, classOf } from '@/components/review/class-mark'
 import { CodeText, useDiffTokens, usePeekKey, wordAt } from '@/components/review/code'
 import { CodeAskComposer, CodeQuestionCard, PendingCodeAskCard } from '@/components/review/code-questions'
 import { DeepenButtons, ExplanationCard, PendingExplainCard } from '@/components/review/explanations'
@@ -257,7 +258,11 @@ export function StepDiff({
 
   return (
     <StepLineScope step={step}>
-    <div className="overflow-hidden rounded-2xl border bg-card" data-diff-step={step.index}>
+    <div
+      className="overflow-hidden rounded-2xl border border-l-4 bg-card"
+      style={{ borderLeftColor: classColor(classOf(step)) }}
+      data-diff-step={step.index}
+    >
       <div className="@container overflow-x-auto">
         <div className="min-w-max py-2 font-mono text-[13px] leading-6">
           {step.lines.map((line, index) =>

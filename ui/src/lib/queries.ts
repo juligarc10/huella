@@ -181,6 +181,18 @@ export const useSetTaskTarget = (key: string) => useTaskChange<{ target: string;
 export const useAddTaskRepo = (key: string) => useTaskChange<{ repo: string; branch?: string; target?: string }>(key, 'repos')
 export const useRemoveTaskRepo = (key: string) => useTaskChange<{ repo: string }>(key, 'repos/remove')
 
+/** La tarea en un worktree aparte, como cambios sin commitear, para revisarla en el IDE. */
+export function useTaskWorkspace(key: string) {
+  return useMutation({
+    mutationFn: (remove: boolean) =>
+      api.post<{ repos?: { repo: string; path: string; files: number; branch: string; base: string }[]; removed?: number }>(
+        `tasks/${encodeURIComponent(key)}/workspace${remove ? '/remove' : ''}`,
+        {},
+      ),
+    onError: (error) => toast.error(error.message),
+  })
+}
+
 export function useDeleteTask() {
   const client = useQueryClient()
   return useMutation({

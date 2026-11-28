@@ -163,6 +163,90 @@ pub fn remove_workspace(store: &Store, session_id: &str) -> Result<bool> {
     Ok(true)
 }
 
+/// El worktree de una tarea en uno de sus repositorios.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskWorkspace {
+    pub repo: String,
+    pub path: PathBuf,
+    /// Lo que se revisa y contra qué (ramas o commits).
+    pub branch: String,
+    pub base: String,
+    /// Ficheros que cambian.
+    pub files: usize,
+}
+
+fn task_workspace_path(repo: &Path, key: &str) -> PathBuf {
+    let name: String = key.chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '-' }).collect();
+    repo.join(".claude").join("worktrees").join(format!("huella-task-{name}"))
+}
+
+/// Prepara la tarea para revisarla con las herramientas de git del IDE
+/// (`IntelliJ`, Zed, VS Code): en cada repositorio, un worktree aparte con lo que
+/// añade la rama respecto al punto del que salió de su destino, como cambios
+/// sin commitear. Es lo que haría `git checkout --detach rama && git reset
+/// merge-base`, pero sin tocar la copia de trabajo de la persona: se puede
+/// revisar mientras se sigue trabajando, y no hay que deshacer nada al acabar.
+/// Si ya existía, se rehace: la rama puede haber avanzado.
+///
+/// # Errors
+/// Si la tarea no tiene repositorios con destino o falla git.
+pub fn prepare_task_workspace(store: &Store, key: &str) -> Result<Vec<TaskWorkspace>> {
+    let repos = store.task_repos(key)?;
+    if repos.is_empty() {
+        return Err(EngineError::Git(format!("la tarea {key} no tiene repositorios")));
+    }
+    let mut prepared = Vec::new();
+    for repo in repos {
+        let root = PathBuf::from(&repo.repo);
+        let state = crate::task::sync(&root, &repo.branch, repo.target.as_deref(), false);
+        let (Some(branch), Some(target)) = (state.branch_ref.clone(), state.target_ref.clone()) else {
+            return Err(EngineError::Git(format!(
+                "en {} falta la rama {} o su destino: elígelo en la tarea",
+                repo.repo, repo.branch
+            )));
+        };
+        let base = git(&root, &["merge-base", &target, &branch])?.trim().to_owned();
+        let path = task_workspace_path(&root, key);
+        ignore_review_worktrees(&root)?;
+        if path.exists() {
+            git(&root, &["worktree", "remove", "--force", path_str(&path)?])?;
+        }
+        let _ = git(&root, &["worktree", "prune"]);
+        git(&root, &["worktree", "add", "--quiet", "--detach", path_str(&path)?, &branch])?;
+        // El árbol con la rama; HEAD y el índice en el punto de partida: el diff es la tarea.
+        git(&path, &["reset", "--quiet", &base])?;
+        let added = git(&path, &["ls-files", "--others", "--exclude-standard"])?;
+        let added: Vec<&str> = added.lines().filter(|line| !line.is_empty()).collect();
+        if !added.is_empty() {
+            // Que los ficheros nuevos salgan como cambios y no como ficheros sueltos.
+            let mut args = vec!["add", "--intent-to-add", "--"];
+            args.extend(added.iter().copied());
+            git(&path, &args)?;
+        }
+        let files = git(&path, &["diff", "--name-only", "HEAD"])?.lines().filter(|line| !line.is_empty()).count();
+        prepared.push(TaskWorkspace { repo: repo.repo, path, branch, base: target, files });
+    }
+    Ok(prepared)
+}
+
+/// Quita los worktrees de revisión de una tarea. Devuelve los que había.
+///
+/// # Errors
+/// Si falla git o la base de datos.
+pub fn remove_task_workspace(store: &Store, key: &str) -> Result<Vec<PathBuf>> {
+    let mut removed = Vec::new();
+    for repo in store.task_repos(key)? {
+        let root = PathBuf::from(&repo.repo);
+        let path = task_workspace_path(&root, key);
+        if path.exists() {
+            git(&root, &["worktree", "remove", "--force", path_str(&path)?])?;
+            removed.push(path);
+        }
+        let _ = git(&root, &["worktree", "prune"]);
+    }
+    Ok(removed)
+}
+
 /// Que `.claude/worktrees/` no aparezca como cambio en el repositorio
 /// principal: se añade a `.git/info/exclude`, local y sin versionar.
 fn ignore_review_worktrees(repo: &Path) -> Result<()> {
@@ -218,6 +302,65 @@ mod tests {
 
     fn run(dir: &Path, args: &[&str]) -> String {
         git(dir, args).unwrap()
+    }
+
+    #[test]
+    fn a_task_is_laid_out_as_uncommitted_changes_without_touching_the_working_copy() {
+        let repo = std::env::temp_dir().join(format!("huella-ws-task-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        let repo = repo.canonicalize().unwrap();
+        let commit = |file: &str, content: &str| {
+            std::fs::write(repo.join(file), content).unwrap();
+            run(&repo, &["add", file]);
+            run(&repo, &["commit", "--quiet", "--no-verify", "-m", file]);
+        };
+        run(&repo, &["init", "--quiet", "-b", "main"]);
+        commit("a.ts", "export const a = 1;\n");
+        run(&repo, &["checkout", "--quiet", "-b", "sprint-11"]);
+        run(&repo, &["checkout", "--quiet", "-b", "feature1"]);
+        commit("a.ts", "export const a = 2;\n");
+        commit("b.ts", "export const b = 1;\n");
+        // El sprint avanza con algo de otra tarea, que no debe salir.
+        run(&repo, &["checkout", "--quiet", "sprint-11"]);
+        commit("c.ts", "export const c = 1;\n");
+        run(&repo, &["checkout", "--quiet", "feature1"]);
+        // Trabajo a medias en la copia de la persona.
+        std::fs::write(repo.join("a.ts"), "export const a = 3;\n").unwrap();
+
+        let store = Store::open_in_memory().unwrap();
+        store.save_task("DENMS-1", None, "").unwrap();
+        let task_repo = huella_store::TaskRepo {
+            repo: repo.display().to_string(),
+            branch: "feature1".into(),
+            target: Some("sprint-11".into()),
+        };
+        store.set_task_repo("DENMS-1", &task_repo).unwrap();
+        let prepared = prepare_task_workspace(&store, "DENMS-1").unwrap();
+        assert_eq!(prepared.len(), 1);
+        let path = &prepared[0].path;
+        let changed = run(path, &["diff", "--name-only", "HEAD"]);
+        assert_eq!(changed.lines().collect::<Vec<_>>(), vec!["a.ts", "b.ts"], "solo lo que añade la tarea");
+        assert_eq!(
+            std::fs::read_to_string(path.join("a.ts")).unwrap(),
+            "export const a = 2;\n",
+            "lo commiteado, no lo a medias"
+        );
+        assert_eq!(prepared[0].files, 2);
+
+        // La copia de trabajo sigue igual: su rama y su cambio a medias.
+        assert_eq!(run(&repo, &["branch", "--show-current"]).trim(), "feature1");
+        assert_eq!(std::fs::read_to_string(repo.join("a.ts")).unwrap(), "export const a = 3;\n");
+        assert!(
+            run(&repo, &["status", "--porcelain"]).lines().all(|line| !line.contains(".claude")),
+            "el worktree no ensucia"
+        );
+
+        // Rehacerlo vale (la rama pudo avanzar) y quitarlo lo borra.
+        prepare_task_workspace(&store, "DENMS-1").unwrap();
+        assert_eq!(remove_task_workspace(&store, "DENMS-1").unwrap(), vec![path.clone()]);
+        assert!(!path.exists());
+        std::fs::remove_dir_all(&repo).unwrap();
     }
 
     /// Repositorio con `a.ts` commiteado y una sesión que lo cambia y crea `b.ts`.

@@ -142,6 +142,48 @@ dice que el registro depende demasiado de la buena voluntad del agente, y todo l
   defecto y desactivable en `.huella.toml`.
 - En la portada, cuánto de la tarea está registrado y qué no.
 
+### 2b. La revisión como aprendizaje (propuesta, 2026-11-28)
+
+Revisar bien es construir el modelo mental del cambio. Se aplican métodos de enseñanza con evidencia,
+adaptados a lo que ya hay. Por orden de impacto y coste:
+
+1. **Plantillas por tipo de tarea.** Un arreglo, una funcionalidad y un refactor no se entienden igual:
+   - *arreglo*: síntoma → causa raíz → arreglo → el test que lo reproduce → dónde más podría pasar;
+   - *funcionalidad*: caso de uso → flujos → datos → efectos;
+   - *refactor*: qué no cambia (el invariante) → tabla de antes y después de lo movido o renombrado → los
+     tests que lo garantizan;
+   - *configuración, dependencias o infraestructura*: qué cambia al ejecutar, riesgos y cómo deshacerlo;
+   - *migración*: qué datos toca, cuántos y si se puede deshacer.
+
+   El tipo sale del prefijo de la rama (`bugfix/`, `feature/`), de la forma del diff (muchos renombrados
+   apuntan a refactor) y de lo que declare el agente. Lo que le falta al guion depende del tipo, como ya
+   depende del nivel de detalle.
+2. **Explicarlo con tus palabras** (técnica de Feynman o *teach-back*) y separar «lo entiendo / tengo dudas»
+   del veredicto. Al cerrar, escribes en dos frases qué hace el cambio y el modelo lo contrasta con el
+   guion. Una duda abre la pregunta, ya escrita y con el nivel «primera vez». Es la forma de cumplir «ningún
+   código entra sin que alguien lo entienda».
+3. **Objetivos al empezar y predicción durante el recorrido** (práctica de recuperación). La portada dice
+   «al terminar sabrás responder…», con las preguntas del guion. En la lectura guiada, antes de entrar en una
+   llamada: «¿qué crees que devuelve con estos datos?». Primero se responde y luego se ve. «Comprobar» se
+   reparte por el recorrido en vez de quedarse al final.
+4. **Un andamiaje que se retira con lo aprendido.** Los términos ya sabidos no se vuelven a explicar, y una
+   clase revisada en tareas anteriores dice «ya conoces X: aquí solo lo nuevo». Un término por repasar
+   vuelve en la portada de la siguiente tarea (repetición espaciada).
+5. **Doble codificación sin depender del agente.** Diagramas de secuencia del caso, sacados de la pila de
+   llamadas, y el mapa de flujos junto al código.
+6. **El caso con datos como hilo de todas las vistas** (ejemplo resuelto). Los valores del caso junto a sus
+   líneas también en la presentación, no solo en la lectura guiada.
+7. **Un solo camino recomendado.** Orientarse (portada y flujos) → recorrer (lectura guiada por flujo) →
+   lo que queda, por pasos → explicarlo y decidir. Las demás vistas quedan como salidas. Tres vistas
+   paralelas reparten la atención.
+
+**Medir** si sirve, en local: tiempo por diapositiva, dudas abiertas y preguntas hechas. Junto con el banco
+de calidad de DUNGEON-1, dice qué cambio ayuda de verdad.
+
+**Hecho de los pedidos de esta tanda** (rama `feature/revision-guiada`): `huella review workspace` para el
+IDE, el color y la miga por clase, la pila de llamadas en la lectura guiada y los flujos independientes en
+carriles.
+
 ### 3. Comprobar la calidad con tareas reales
 
 - Volver a contar DUNGEON-1 con la skill de v0.8.0 y ver si las ideas pasan de catálogo a explicación, y si el problema y los escenarios se entienden sin leer el código.
