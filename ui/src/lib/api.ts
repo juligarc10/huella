@@ -962,5 +962,23 @@ export interface Storyline {
   /** Pasos fuera de lo que pide la tarea, con qué hacen. */
   outside: [number, string][]
   risks: string[]
+  /** El tipo de tarea: el declarado o el que se deduce de la rama y del diff. */
+  kind: TaskKind
+  /** Lo propio de su tipo de tarea. */
+  template: TaskTemplate
   stale: boolean
+}
+
+export type TaskKind = 'bugfix' | 'feature' | 'refactor' | 'config' | 'migration' | 'other'
+
+export interface TaskTemplate {
+  symptom: string
+  root_cause: string
+  /** El paso del test que reproduce el fallo. */
+  reproduction: number | null
+  elsewhere: string
+  invariant: string
+  moves: { from: string; to: string; why: string }[]
+  data: string
+  rollback: string
 }

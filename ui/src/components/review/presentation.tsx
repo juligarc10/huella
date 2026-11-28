@@ -27,6 +27,7 @@ import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
 import { FlowLanes, lanesOf } from '@/components/review/flow-lanes'
 import { RecordCoverage } from '@/components/review/record-coverage'
+import { Objectives, TaskKindChip, TaskTemplate } from '@/components/review/task-template'
 import { AuditPanel, CheckFirst, Checks, findingsFor, IdeaExplanation, IdeaWarnings, Points, ScenarioChips } from '@/components/review/idea-parts'
 import { ProblemToSolution, Scenarios } from '@/components/review/problem'
 import { stepName, Trail, type Slide } from '@/components/review/trail'
@@ -626,8 +627,13 @@ function Cover({
             {told && story.stale && <span className="text-warn"> · el código cambió después de contarlo</span>}
           </p>
         )}
+        <TaskKindChip kind={story.kind} />
         {story.summary && <p className="max-w-[58ch] text-2xl leading-snug font-medium tracking-tight text-balance">{story.summary}</p>}
       </header>
+
+      <TaskTemplate story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
+
+      <Objectives story={story} />
 
       {flows}
 
