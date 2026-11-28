@@ -7,9 +7,9 @@ revisar y comprender el código que escribe la IA, por tarea (lo que se va a
 mergear), con lo que el agente declara mientras trabaja y una presentación
 guiada del cambio.
 
-## Dónde estamos (2026-11-18)
+## Dónde estamos (2026-11-28)
 
-**Publicada**: v0.9.0 (migración 29: `huella setup` hace copia antes).
+**Publicada**: v0.10.0 (migraciones 30 y 31: `huella setup` hace copia antes).
 
 - **Revisión por tarea** (desde v0.4.0): una rama por micro contra la rama a la que se mergea, solo lo que está en commits.
 - **El agente explica el cambio**, para alguien sin contexto del código ni del dominio:
@@ -50,6 +50,16 @@ guiada del cambio.
 - **Impacto entre micros**: rutas de Spring y OpenAPI y temas de eventos de cada paso, y quién los usa en los otros repositorios de la tarea y en `[impact] repos`.
 - En el editor, lo que declaró el agente sale en el hover; en una tarea, el código sin agente sale como «sin agente».
 - Sin probar con una tarea real: si el agente responde bien a la petición de registro, y el impacto entre dos repositorios.
+
+**Desde v0.10.0**: la revisión como sesión de comprensión.
+
+- **«Comprender»**, la vista con que se abre una tarea: orientar, predecir, recorrer, investigar, comprobar y explicar y decidir.
+- **Cada tipo de tarea se cuenta a su manera** (arreglo, funcionalidad, refactor, configuración, migración), con su plantilla en el guion.
+- **Aprender al revisar**: objetivos al empezar, los tests como ejemplos, predecir antes de una parada, la traza del caso, «¿qué se rompería sin esto?», ordenar el flujo, «lo entiendo / tengo dudas» aparte del veredicto y explicarlo con tus palabras para aprobar (`[explain] teach_back`).
+- **Lo acumulado**: «ya la conoces» en las clases revisadas antes, el repaso de los términos que costaron y «Lo que conoces», el mapa de lo entendido de cada sistema.
+- **Leer mejor el código**: color y miga por clase, la pila de llamadas en la lectura guiada, los flujos independientes en carriles y `huella review workspace` para revisar en el IDE sin tocar la copia de trabajo.
+- Migraciones 30 (lo entendido y la explicación) y 31 (el tiempo de cada momento, medido en local).
+- Sin probar con una tarea real: que el agente escriba la plantilla, los ejemplos y las predicciones, y verlo todo en el navegador.
 
 La primera prueba con un agente real fue DUNGEON-1: de 113 a 21 diapositivas y sin errores de fondo, pero las explicaciones aún describen más que explican, y calla cosas que solo se ven contrastando con el código.
 
