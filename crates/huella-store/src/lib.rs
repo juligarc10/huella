@@ -2565,6 +2565,35 @@ impl Store {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// Los pasos que dejaron dudas, en cualquier revisión: (revisión, clave del paso, cuándo).
+    ///
+    /// # Errors
+    /// Si falla la consulta.
+    pub fn doubt_steps(&self) -> Result<Vec<(String, String, String)>> {
+        let mut statement = self.conn.prepare_cached(
+            "SELECT review_id, step_key, updated_at FROM review_understanding WHERE state = 'doubt' ORDER BY updated_at DESC",
+        )?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// El tiempo de cada momento en todas las revisiones: momento → (segundos en total, revisiones).
+    ///
+    /// # Errors
+    /// Si falla la consulta.
+    pub fn all_review_times(&self) -> Result<BTreeMap<String, (u64, usize)>> {
+        let mut statement =
+            self.conn.prepare_cached("SELECT moment, SUM(seconds), COUNT(*) FROM review_time GROUP BY moment")?;
+        let rows = statement.query_map([], |row| {
+            let (seconds, reviews): (i64, i64) = (row.get(1)?, row.get(2)?);
+            Ok((
+                row.get(0)?,
+                (u64::try_from(seconds).unwrap_or_default(), usize::try_from(reviews).unwrap_or_default()),
+            ))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
     /// Lo que se conoce de otras revisiones: los pasos que se aprobaron o se
     /// dijo entender, como (revisión, clave del paso, cuándo). Con eso se sabe
     /// qué clases ya se han revisado antes y se pueden dar por conocidas.
@@ -4196,6 +4225,10 @@ mod tests {
         requests.add_review_time("task:T-1", "orient", 20).unwrap();
         let times = requests.review_times("task:T-1").unwrap();
         assert_eq!((times["walk"], times["orient"]), (120, 20));
+        requests.add_review_time("task:T-2", "walk", 60).unwrap();
+        assert_eq!(requests.all_review_times().unwrap()["walk"], (180, 2), "en total y en cuántas revisiones");
+        let doubts: Vec<String> = requests.doubt_steps().unwrap().into_iter().map(|(_, key, _)| key).collect();
+        assert_eq!(doubts, vec!["a#h".to_owned()]);
         let asked = requests.record_requests("s1").unwrap();
         assert_eq!((asked["paso"].as_str(), asked["guion"].as_str()), ("h2", "c1"));
         assert!(requests.record_requests("otra").unwrap().is_empty());

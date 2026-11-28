@@ -1,6 +1,7 @@
 import {
   Activity,
   BookMarked,
+  Brain,
   ClipboardList,
   Command as CommandIcon,
   GitBranch,
@@ -37,6 +38,7 @@ const nav = [
   { to: '/rama', label: 'Rama', icon: GitBranch, end: false },
   { to: '/buscar', label: 'Buscar', icon: Search, end: false },
   { to: '/decisiones', label: 'Decisiones y ADRs', icon: BookMarked, end: false },
+  { to: '/conocimiento', label: 'Lo que conoces', icon: Brain, end: false },
   { to: '/estado', label: 'Estado', icon: Activity, end: false },
   { to: '/ajustes', label: 'Ajustes', icon: Settings, end: false },
 ]
