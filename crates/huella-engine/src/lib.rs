@@ -33,6 +33,7 @@ mod sources;
 pub mod storyline;
 pub mod symbol_guide;
 pub mod task;
+pub mod task_kind;
 pub mod triage;
 pub mod walkthrough;
 pub mod workspace;
