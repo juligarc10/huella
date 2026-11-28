@@ -25,6 +25,7 @@ import { GuidePanel } from '@/components/review/guide'
 import { foldText, useSearchElsewhere } from '@/components/page-search'
 import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
+import { FlowLanes, lanesOf } from '@/components/review/flow-lanes'
 import { RecordCoverage } from '@/components/review/record-coverage'
 import { AuditPanel, CheckFirst, Checks, findingsFor, IdeaExplanation, IdeaWarnings, Points, ScenarioChips } from '@/components/review/idea-parts'
 import { ProblemToSolution, Scenarios } from '@/components/review/problem'
@@ -39,6 +40,7 @@ import { hasFlowMap } from '@/lib/flow-layout'
 import { dateTime } from '@/lib/format'
 import { useAskNotices } from '@/lib/ask-notices'
 import { useChanges, useGuide, useRefreshReview, useRevisions, useStoryline } from '@/lib/queries'
+import { flowsOf } from '@/lib/flows'
 import { cn } from '@/lib/utils'
 
 /** Qué tipo de capítulo es, en palabras. */
@@ -211,15 +213,20 @@ export function Presentation({
   const { data: changes, isPending: readingChanges } = useChanges(session, since)
   const fresh = useMemo(() => (since && changes ? new Map(changes.steps.map((change) => [change.step, change])) : null), [since, changes])
   const everySlide = useMemo(() => (story ? slidesOf(story, review.steps, () => true) : []), [story, review.steps])
+  // Flujos independientes: elegir uno limita la presentación a sus pasos.
+  const lanes = useMemo(() => lanesOf(review, flowsOf(review.steps)), [review])
+  const [lane, setLane] = useState<number | null>(null)
+  const inLane = useMemo(() => (lane === null ? null : new Set(lanes[lane]?.steps ?? [])), [lane, lanes])
   const slides = useMemo(() => {
     if (!story) return []
     const shown = shownBy(filter)
     // Lo nuevo se ve siempre, también si el filtro lo escondería: es lo que se ha pedido ver.
     return slidesOf(story, review.steps, (step) => {
       if (!review.steps[step]) return false
+      if (inLane && !inLane.has(step)) return false
       return fresh ? fresh.has(step) : shown(review.steps[step])
     })
-  }, [story, review.steps, filter, fresh])
+  }, [story, review.steps, filter, fresh, inLane])
   // Se empieza en la portada, salvo que se venga de un paso (desde la vista por pasos).
   const [place, setPlace] = useState<Slide>(() => {
     const from = slides.find((slide) => showsStep(slide, current))
@@ -403,9 +410,28 @@ export function Presentation({
         </div>
       )}
 
+      {lane !== null && lanes[lane] && (
+        <p className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft/60 px-3 py-1.5 text-sm">
+          Solo el flujo <strong className="font-mono">{lanes[lane].name}</strong> · {lanes[lane].steps.length} pasos
+          <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setLane(null)}>
+            Ver todos
+          </Button>
+        </p>
+      )}
       <FreshLines.Provider value={fresh}>
       <div key={slideKey} ref={stage} data-direction={moved.direction} className="slide-enter scroll-mt-32">
-        {slide.kind === 'cover' && <Cover review={review} session={session} story={story} overview={overview} ask={ask()} onStep={goToStep} onChapter={goToChapter} />}
+        {slide.kind === 'cover' && (
+          <Cover
+            review={review}
+            session={session}
+            story={story}
+            overview={overview}
+            ask={ask()}
+            onStep={goToStep}
+            onChapter={goToChapter}
+            flows={<FlowLanes review={review} lanes={lanes} active={lane} onPick={setLane} />}
+          />
+        )}
         {slide.kind === 'chapter' && <ChapterSlide review={review} story={story} chapter={slide.chapter} ask={ask()} onStep={goToStep} />}
         {slide.kind === 'step' && shownStep && (
           <StepSlide review={review} session={session} story={story} chapter={slide.chapter} step={shownStep} ask={ask(shownStep)} />
@@ -564,6 +590,7 @@ function Cover({
   ask,
   onStep,
   onChapter,
+  flows,
 }: {
   review: ReviewResult
   session: string
@@ -572,6 +599,8 @@ function Cover({
   ask: ReactNode
   onStep: (index: number) => void
   onChapter: (chapter: number) => void
+  /** Los flujos independientes de la tarea, si hay varios. */
+  flows?: ReactNode
 }) {
   const write = useStoryline(session)
   const running = review.storylining?.running ?? false
@@ -599,6 +628,8 @@ function Cover({
         )}
         {story.summary && <p className="max-w-[58ch] text-2xl leading-snug font-medium tracking-tight text-balance">{story.summary}</p>}
       </header>
+
+      {flows}
 
       <ProblemToSolution story={story} />
 
