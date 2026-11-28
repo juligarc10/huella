@@ -58,6 +58,27 @@ export function WithTerms({ text, concepts }: { text: string; concepts: Storylin
   )
 }
 
+/** «¿Qué se rompería sin esto?»: primero se piensa y luego se compara con lo que dice el agente. */
+function BreaksQuiz({ text, concepts }: { text: string; concepts: Storyline['concepts'] }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sin ello</dt>
+      <dd className="text-[16px] leading-relaxed">
+        {shown ? (
+          <span className="answer-enter">
+            <WithTerms text={text} concepts={concepts} />
+          </span>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setShown(true)}>
+            Piénsalo: ¿qué se rompería sin esto? · Ver
+          </Button>
+        )}
+      </dd>
+    </div>
+  )
+}
+
 /** La explicación con forma fija (qué, por qué, sin ello) o, en guiones anteriores, el párrafo. */
 export function IdeaExplanation({ idea, concepts }: { idea: StoryIdea; concepts: Storyline['concepts'] }) {
   const parts = [
@@ -74,14 +95,19 @@ export function IdeaExplanation({ idea, concepts }: { idea: StoryIdea; concepts:
   }
   return (
     <dl className="flex flex-col gap-3">
-      {parts.map((part) => (
-        <div key={part.label} className="flex flex-col gap-0.5">
-          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{part.label}</dt>
-          <dd className="text-[16px] leading-relaxed">
-            <WithTerms text={part.text} concepts={concepts} />
-          </dd>
-        </div>
-      ))}
+      {parts.map((part) =>
+        // «Sin ello» se piensa antes de leerlo: qué se rompería es la mejor prueba de entender para qué está.
+        part.label === 'Sin ello' ? (
+          <BreaksQuiz key={part.label} text={part.text} concepts={concepts} />
+        ) : (
+          <div key={part.label} className="flex flex-col gap-0.5">
+            <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{part.label}</dt>
+            <dd className="text-[16px] leading-relaxed">
+              <WithTerms text={part.text} concepts={concepts} />
+            </dd>
+          </div>
+        ),
+      )}
       {idea.explanation.trim() && (
         <p className="text-[15px] leading-relaxed whitespace-pre-line text-muted-foreground">
           <WithTerms text={idea.explanation} concepts={concepts} />

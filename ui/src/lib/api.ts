@@ -842,6 +842,8 @@ export interface WalkStop {
   bridge?: boolean
   /** Cómo se llega aquí, sacado del código: la parada que la llama y en qué línea. */
   hop: { kind: 'direct' | 'back' | 'none'; from: number | null; line: number | null; text: string } | null
+  /** Una pregunta para pensar antes de ver la parada, con su respuesta. */
+  predict?: { question: string; answer: string } | null
 }
 
 export interface StoredWalkthrough {
@@ -970,6 +972,8 @@ export interface Storyline {
   kind: TaskKind
   /** Lo propio de su tipo de tarea. */
   template: TaskTemplate
+  /** Tests contados como ejemplos: lo que debe pasar, para leerlo antes que la implementación. */
+  examples: { title: string; given: string; when: string; then: string; step: number | null }[]
   stale: boolean
 }
 
