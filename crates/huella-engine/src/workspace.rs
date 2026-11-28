@@ -181,7 +181,7 @@ fn task_workspace_path(repo: &Path, key: &str) -> PathBuf {
 }
 
 /// Prepara la tarea para revisarla con las herramientas de git del IDE
-/// (IntelliJ, Zed, VS Code): en cada repositorio, un worktree aparte con lo que
+/// (`IntelliJ`, Zed, VS Code): en cada repositorio, un worktree aparte con lo que
 /// añade la rama respecto al punto del que salió de su destino, como cambios
 /// sin commitear. Es lo que haría `git checkout --detach rama && git reset
 /// merge-base`, pero sin tocar la copia de trabajo de la persona: se puede

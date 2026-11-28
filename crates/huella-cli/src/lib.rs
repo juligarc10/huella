@@ -334,8 +334,8 @@ enum ReviewCommand {
         #[arg(long)]
         projects: Option<PathBuf>,
     },
-    /// Prepara una tarea para revisarla con las herramientas de git del IDE
-    /// (IntelliJ, Zed, VS Code): en cada repositorio, un worktree aparte con lo
+    /// Prepara una tarea para revisarla con las herramientas de git de tu IDE:
+    /// en cada repositorio, un worktree aparte con lo
     /// que añade la rama respecto a su destino como cambios sin commitear. No
     /// toca tu copia de trabajo.
     Workspace {
