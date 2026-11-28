@@ -352,6 +352,18 @@ fn api(app: &mut App, method: &str, path: &str, params: &HashMap<String, String>
         ("POST", ["tasks", key, "target"]) => set_task_target(app, key, body)?,
         ("POST", ["tasks", key, "repos"]) => add_task_repo(app, key, body)?,
         ("POST", ["tasks", key, "repos", "remove"]) => remove_task_repo(app, key, body)?,
+        // La tarea como cambios sin commitear en un worktree aparte, para el IDE.
+        ("POST", ["tasks", key, "workspace"]) => {
+            let prepared = huella_engine::workspace::prepare_task_workspace(&app.store, key)?;
+            let repos: Vec<Value> = prepared
+                .iter()
+                .map(|found| json!({"repo": found.repo, "path": found.path, "files": found.files, "branch": found.branch, "base": found.base}))
+                .collect();
+            json!({"repos": repos})
+        }
+        ("POST", ["tasks", key, "workspace", "remove"]) => {
+            json!({"removed": huella_engine::workspace::remove_task_workspace(&app.store, key)?.len()})
+        }
         ("POST", ["tasks", key, "delete"]) => {
             forget_task_review(app, key);
             json!({"deleted": app.store.delete_task(key)?})

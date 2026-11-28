@@ -334,6 +334,17 @@ enum ReviewCommand {
         #[arg(long)]
         projects: Option<PathBuf>,
     },
+    /// Prepara una tarea para revisarla con las herramientas de git del IDE
+    /// (IntelliJ, Zed, VS Code): en cada repositorio, un worktree aparte con lo
+    /// que añade la rama respecto a su destino como cambios sin commitear. No
+    /// toca tu copia de trabajo.
+    Workspace {
+        /// Clave de la tarea.
+        task: String,
+        /// Termina: quita los worktrees.
+        #[arg(long)]
+        done: bool,
+    },
     /// Quita la revisión activa del editor.
     Stop,
     /// Comenta un paso de la revisión para que el agente lo corrija.
@@ -655,6 +666,7 @@ fn review_command(db: Option<PathBuf>, action: ReviewCommand) -> Result<()> {
             Ok(())
         }
         ReviewCommand::Zed { session, done, no_open, projects } => review_zed(db, &session, done, !no_open, projects),
+        ReviewCommand::Workspace { task, done } => review_task_workspace(db, &task, done),
         ReviewCommand::Stop => {
             open_store(db)?.set_active_review(None)?;
             println!("Sin revisión activa.");
@@ -893,6 +905,35 @@ fn guide_command(
             println!("  [{}] {}{at}", if check.done { "x" } else { " " }, check.check);
         }
     }
+    Ok(())
+}
+
+fn review_task_workspace(db: Option<PathBuf>, task: &str, done: bool) -> Result<()> {
+    let store = open_store(db)?;
+    if done {
+        let removed = huella_engine::workspace::remove_task_workspace(&store, task)?;
+        if removed.is_empty() {
+            println!("La tarea {task} no tenía worktrees de revisión.");
+        }
+        for path in removed {
+            println!("Quitado {}", path.display());
+        }
+        return Ok(());
+    }
+    for prepared in huella_engine::workspace::prepare_task_workspace(&store, task)? {
+        println!(
+            "{}: {} ficheros cambian en {} respecto a {}\n  {}",
+            prepared.repo,
+            prepared.files,
+            prepared.branch,
+            prepared.base,
+            prepared.path.display()
+        );
+    }
+    println!(
+        "\nÁbrelos en el IDE (en IntelliJ, `idea <ruta>`): lo que añade la tarea sale como cambios sin commitear.\n\
+         Tu copia de trabajo no se ha tocado. Para quitarlos: huella review workspace {task} --done"
+    );
     Ok(())
 }
 
