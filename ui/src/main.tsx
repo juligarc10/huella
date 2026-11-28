@@ -16,6 +16,7 @@ import { ThemeProvider } from '@/lib/theme'
 import { BranchPage } from '@/pages/branch'
 import { CodePage } from '@/pages/code'
 import { DecisionsPage } from '@/pages/decisions'
+import { KnowledgePage } from '@/pages/knowledge'
 import { ReviewPage } from '@/pages/review'
 import { SearchPage } from '@/pages/search'
 import { SessionsPage } from '@/pages/sessions'
@@ -47,6 +48,7 @@ const router = createHashRouter([
       { path: 'tareas/:key', element: <TaskPage /> },
       { path: 'buscar', element: <SearchPage /> },
       { path: 'decisiones', element: <DecisionsPage /> },
+      { path: 'conocimiento', element: <KnowledgePage /> },
       { path: 'simbolo', element: <SymbolPage /> },
       { path: 'codigo', element: <CodePage /> },
       { path: 'sesiones', element: <SessionsPage /> },

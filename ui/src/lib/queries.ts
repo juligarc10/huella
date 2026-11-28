@@ -138,6 +138,20 @@ export function useReview(session: string | undefined) {
   })
 }
 
+/** Lo que has entendido de cada sistema: clases revisadas, dudas, términos y tiempo. */
+export function useKnowledge() {
+  return useQuery({
+    queryKey: ['knowledge'],
+    queryFn: () =>
+      api.get<{
+        classes: { repo: string | null; file: string; path: string; class: string; reviews: number; last: string }[]
+        doubts: { review: string; path: string; symbol: string | null; at: string }[]
+        terms: { term: string; meaning: string; known: number; missed: number }[]
+        times: Record<string, { seconds: number; reviews: number }>
+      }>('knowledge'),
+  })
+}
+
 export function useTasks() {
   // Al volver a la ventana: un commit hecho fuera cambia lo que hay que revisar.
   return useQuery({ queryKey: ['tasks'], queryFn: () => api.get<{ tasks: TaskSummary[] }>('tasks'), refetchOnWindowFocus: 'always' })

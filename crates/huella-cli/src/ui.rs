@@ -347,6 +347,7 @@ fn api(app: &mut App, method: &str, path: &str, params: &HashMap<String, String>
         ("GET", ["sessions"]) => sessions(app, params)?,
         ("GET", ["inbox"]) => inbox(app)?,
         ("GET", ["tasks"]) => tasks(app)?,
+        ("GET", ["knowledge"]) => knowledge(app)?,
         ("POST", ["tasks"]) => create_task(app, body)?,
         ("GET", ["tasks", key]) => task_detail(app, key, params)?,
         ("POST", ["tasks", key, "target"]) => set_task_target(app, key, body)?,
@@ -1289,6 +1290,72 @@ fn learning(app: &App, review_id: &str) -> Result<Value> {
         .map(|(term, meaning, known, missed)| json!({"term": term, "meaning": meaning, "known": known, "missed": missed}))
         .collect();
     Ok(json!({"checks": checks, "terms": terms}))
+}
+
+/// El mapa de lo que has entendido de cada sistema: las clases revisadas por
+/// repositorio, lo que dejó dudas, los términos y tu tiempo por momento.
+fn knowledge(app: &App) -> Result<Value> {
+    // La raíz del repositorio de cada carpeta, una vez por carpeta.
+    let mut roots: HashMap<String, Option<String>> = HashMap::new();
+    let mut repo_of = |path: &str| -> Option<String> {
+        let dir = Path::new(path).parent()?.display().to_string();
+        roots
+            .entry(dir.clone())
+            .or_insert_with(|| huella_engine::task::repo_root(Path::new(&dir)).map(|root| root.display().to_string()))
+            .clone()
+    };
+    let split = |step_key: &str| -> Option<(String, Option<String>)> {
+        let mut parts = step_key.splitn(3, '#');
+        let path = parts.next()?.to_owned();
+        let symbol = parts.next().filter(|symbol| *symbol != "(otros)").map(str::to_owned);
+        Some((path, symbol))
+    };
+    let class_of = |symbol: Option<&str>| {
+        symbol.and_then(|symbol| symbol.split(['.', '#', ':']).find(|part| !part.is_empty())).map(str::to_owned)
+    };
+    let mut classes: BTreeMap<(String, String), (BTreeSet<String>, String)> = BTreeMap::new();
+    for (review, step_key, at) in app.store.known_steps("")? {
+        let Some((path, symbol)) = split(&step_key) else { continue };
+        let class = class_of(symbol.as_deref()).unwrap_or_else(|| path.rsplit('/').next().unwrap_or(&path).to_owned());
+        let entry = classes.entry((path, class)).or_default();
+        entry.0.insert(review);
+        if at > entry.1 {
+            entry.1 = at;
+        }
+    }
+    let classes: Vec<Value> = classes
+        .into_iter()
+        .map(|((path, class), (reviews, last))| {
+            let repo = repo_of(&path);
+            let file = repo
+                .as_deref()
+                .and_then(|root| path.strip_prefix(root))
+                .map_or(path.as_str(), |inside| inside.trim_start_matches('/'));
+            json!({"repo": repo, "file": file, "path": path, "class": class, "reviews": reviews.len(), "last": last})
+        })
+        .collect();
+    let doubts: Vec<Value> = app
+        .store
+        .doubt_steps()?
+        .into_iter()
+        .filter_map(|(review, step_key, at)| {
+            let (path, symbol) = split(&step_key)?;
+            Some(json!({"review": review, "path": path, "symbol": symbol, "at": at}))
+        })
+        .collect();
+    let terms: Vec<Value> = app
+        .store
+        .learned_terms()?
+        .into_iter()
+        .map(|(term, meaning, known, missed)| json!({"term": term, "meaning": meaning, "known": known, "missed": missed}))
+        .collect();
+    let times: serde_json::Map<String, Value> = app
+        .store
+        .all_review_times()?
+        .into_iter()
+        .map(|(moment, (seconds, reviews))| (moment, json!({"seconds": seconds, "reviews": reviews})))
+        .collect();
+    Ok(json!({"classes": classes, "doubts": doubts, "terms": terms, "times": times}))
 }
 
 /// Las sesiones que siguieron después de la revisión y las pistas de sus comentarios.
