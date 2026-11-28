@@ -1,10 +1,11 @@
 import { MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import type { ReviewResult, Storyline } from '@/lib/api'
-import { useSaveExplanation } from '@/lib/queries'
+import { useAsk, useSaveExplanation } from '@/lib/queries'
 
 /**
  * Explicarlo con tus palabras (la técnica de Feynman): escribir en dos o tres
@@ -15,6 +16,7 @@ import { useSaveExplanation } from '@/lib/queries'
 export function TeachBackPanel({ review, story, session }: { review: ReviewResult; story: Storyline; session: string }) {
   const teach = review.teach_back
   const save = useSaveExplanation(session)
+  const ask = useAsk(session)
   const saved = teach?.explanation
   const [text, setText] = useState(saved?.text ?? '')
   const [skipping, setSkipping] = useState(false)
@@ -66,9 +68,30 @@ export function TeachBackPanel({ review, story, session }: { review: ReviewResul
             <h4 className="text-[12px] font-semibold tracking-wider text-muted-foreground uppercase">Así lo contó el agente</h4>
             <p className="text-sm leading-relaxed">{told}</p>
           </div>
-          <p className="bg-card px-4 py-2 text-xs text-muted-foreground md:col-span-2">
-            ¿Coinciden en lo esencial? Si algo de la del agente no está en la tuya, o te sorprende, vuelve a ese capítulo antes de aprobar.
-          </p>
+          <div className="flex flex-wrap items-center gap-2 bg-card px-4 py-2 text-xs text-muted-foreground md:col-span-2">
+            <span className="min-w-0 flex-1">
+              ¿Coinciden en lo esencial? Si algo de la del agente no está en la tuya, o te sorprende, vuelve a ese capítulo antes de aprobar.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={Boolean(review.ask_problem) || ask.isPending}
+              title={review.ask_problem ?? 'El modelo revisor la compara con el guion y el código'}
+              onClick={() =>
+                ask.mutate(
+                  {
+                    step: null,
+                    question:
+                      `Esta es mi explicación del cambio, con mis palabras: «${saved.text}». Compárala con el guion y el código: ` +
+                      'qué cubre bien, qué le falta de lo esencial y si algo es incorrecto. Sé breve y concreto.',
+                  },
+                  { onSuccess: () => toast.info('Te aviso cuando responda. La respuesta queda en «Preguntar», sobre toda la tarea.') },
+                )
+              }
+            >
+              Que la contraste el modelo
+            </Button>
+          </div>
         </div>
       )}
     </section>
