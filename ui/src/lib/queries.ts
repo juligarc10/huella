@@ -13,6 +13,7 @@ import {
   type PriorContextResult,
   type ExplainDepth,
   type Detail,
+  type Understanding,
   type ImpactResult,
   type InboxSession,
   type ReviewStatus,
@@ -209,6 +210,28 @@ export function useRecordCheck(session: string) {
   return useMutation({
     mutationFn: (check: { question: string; verdict: 'yes' | 'no'; terms: { term: string; meaning: string }[] }) =>
       api.post(`review/${encodeURIComponent(session)}/learning`, check),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['review', session] }),
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+/** Lo que se entiende de un paso: claro, con dudas o nada. */
+export function useUnderstanding(session: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (mark: { step: number; state: Understanding | null }) =>
+      api.post(`review/${encodeURIComponent(session)}/understanding`, mark),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['review', session] }),
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+/** La revisión explicada con tus palabras, o por qué te la saltas. */
+export function useSaveExplanation(session: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (explanation: { text: string; skipped?: string }) =>
+      api.post(`review/${encodeURIComponent(session)}/explanation`, explanation),
     onSuccess: () => client.invalidateQueries({ queryKey: ['review', session] }),
     onError: (error) => toast.error(error.message),
   })

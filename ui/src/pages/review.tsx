@@ -120,8 +120,16 @@ export function Review({
   const files = new Set(steps.map((s) => s.path)).size
   const openComments = review.comments.filter((c) => c.status === 'open')
   const mustLeft = review.comprehension.must.total - review.comprehension.must.done
+  // Explicarlo con tus palabras, si la política lo pide (por defecto, con pasos obligatorios): o eso o decir por qué no.
+  const explanationMissing = Boolean(review.teach_back?.required && !review.teach_back.explanation)
   const approveBlocker =
-    openComments.length > 0 ? 'Quedan comentarios abiertos' : mustLeft > 0 ? `Quedan ${mustLeft} pasos obligatorios sin veredicto` : undefined
+    openComments.length > 0
+      ? 'Quedan comentarios abiertos'
+      : mustLeft > 0
+        ? `Quedan ${mustLeft} pasos obligatorios sin veredicto`
+        : explanationMissing
+          ? 'Falta explicarlo con tus palabras (en el cierre de la presentación)'
+          : undefined
 
   const commentsByStep = useMemo(() => {
     const groups = new Map<string, number>()
