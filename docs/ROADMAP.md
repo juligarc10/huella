@@ -175,9 +175,13 @@ responder», «Lo entiendo / Tengo dudas» aparte del veredicto y la explicació
 - **D:** «Comprender», la vista por defecto de una tarea, y el tiempo de cada momento medido en local
   (migración 31).
 
+**También hecho** (rama `feature/mapa-conocimiento`): «Lo que conoces», el mapa de lo entendido de cada
+sistema (lo revisado por repositorio y fichero, las dudas, los términos y el tiempo medio por momento), y que
+el modelo revisor contraste tu explicación si lo pides.
+
 **Siguiente:** probarlo con una tarea real (que el agente escriba ejemplos, predicciones y plantilla) y, con el
-tiempo medido, decidir cuándo quitar Presentación y Recorrido. Pendiente: un mapa del conocimiento por
-repositorio (qué clases, reglas y términos has entendido), útil también para incorporar a alguien nuevo.
+tiempo medido, decidir cuándo quitar Presentación y Recorrido. Más adelante, añadir al mapa las reglas de
+negocio que se explicaron (de lo registrado y de las guías de símbolo).
 
 ### 2b. La revisión como aprendizaje (propuesta, 2026-11-28)
 
