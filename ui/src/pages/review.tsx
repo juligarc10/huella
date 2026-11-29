@@ -313,9 +313,9 @@ export function Review({
       }}
     />
   )
-  const presentationView = (lane: number | null) => (
+  // El flujo se fija al montarla; si se cambia dentro, ella misma se recoloca y avisa con onLane.
+  const presentationView = (lane: number | null, onLane?: (lane: number | null) => void) => (
     <Presentation
-      key={lane ?? 'todos'}
       review={review}
       session={session}
       current={current}
@@ -328,6 +328,7 @@ export function Review({
       onUndo={undoVerdict}
       onDetail={() => chooseMode('steps')}
       initialLane={lane}
+      onLane={onLane}
     />
   )
 
