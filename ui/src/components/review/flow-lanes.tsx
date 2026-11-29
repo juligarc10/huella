@@ -2,6 +2,7 @@ import { GitFork } from 'lucide-react'
 
 import { classColor, classOf } from '@/components/review/class-mark'
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { ReviewResult, ReviewStep } from '@/lib/api'
 import type { Flow } from '@/lib/flows'
 
@@ -25,6 +26,51 @@ export function lanesOf(review: ReviewResult, flows: Flow[]): Lane[] {
   return lanes
 }
 
+/** Hay carriles que enseñar si hay al menos dos flujos de verdad: uno solo es la tarea entera. */
+export function hasLanes(lanes: Lane[]): boolean {
+  return lanes.filter((lane) => lane.entry).length >= 2
+}
+
+const ALL = 'todos'
+
+/**
+ * Mientras se revisa, cambiar de flujo sin volver a la portada ni a «Orientar»:
+ * cada opción dice cuántos pasos lleva revisados, para saber cuál queda.
+ */
+export function FlowPicker({
+  review,
+  lanes,
+  active,
+  onPick,
+}: {
+  review: ReviewResult
+  lanes: Lane[]
+  active: number | null
+  onPick: (lane: number | null) => void
+}) {
+  if (!hasLanes(lanes)) return null
+  const progress = (lane: Lane) => {
+    const steps = lane.steps.map((step) => review.steps[step]).filter(Boolean)
+    return `${steps.filter((step) => step?.verdict).length}/${steps.length}`
+  }
+  return (
+    <Select value={active === null ? ALL : String(active)} onValueChange={(value) => onPick(value === ALL ? null : Number(value))}>
+      <SelectTrigger size="sm" className="h-7 max-w-full gap-1 bg-card text-xs" aria-label="Flujo que se revisa">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>Todos los flujos · {review.steps.length} pasos</SelectItem>
+        {lanes.map((lane, index) => (
+          <SelectItem key={lane.name + index} value={String(index)}>
+            <span className={lane.entry ? 'font-mono' : undefined}>{lane.name}</span>
+            <span className="text-muted-foreground tabular-nums">· {progress(lane)} revisados</span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 /**
  * En la portada, si la tarea tiene varios flujos que no se tocan: un carril por
  * flujo, con su entrada, sus clases y su progreso. Revisar uno limita la
@@ -42,7 +88,7 @@ export function FlowLanes({
   onPick: (lane: number | null) => void
 }) {
   const flows = lanes.filter((lane) => lane.entry).length
-  if (flows < 2) return null
+  if (!hasLanes(lanes)) return null
   return (
     <section className="flex flex-col gap-3" aria-label="Flujos independientes">
       <h3 className="flex items-center gap-2 text-sm font-semibold">

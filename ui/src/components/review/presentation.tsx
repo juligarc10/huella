@@ -26,7 +26,7 @@ import { foldText, useSearchElsewhere } from '@/components/page-search'
 import { SpacedReview, TestExamples } from '@/components/review/learning-moments'
 import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
-import { FlowLanes, lanesOf } from '@/components/review/flow-lanes'
+import { FlowLanes, FlowPicker, hasLanes, lanesOf } from '@/components/review/flow-lanes'
 import { RecordCoverage } from '@/components/review/record-coverage'
 import { Objectives, TaskKindChip, TaskTemplate } from '@/components/review/task-template'
 import { TeachBackPanel } from '@/components/review/teach-back'
@@ -189,6 +189,7 @@ export function Presentation({
   onUndo,
   onDetail,
   initialLane = null,
+  onLane,
 }: {
   review: ReviewResult
   session: string
@@ -208,6 +209,8 @@ export function Presentation({
   onDetail: () => void
   /** El flujo con el que se empieza, si se eligió antes (desde «Comprender»). */
   initialLane?: number | null
+  /** Avisa al cambiar de flujo, para que «Comprender» recuerde el elegido. */
+  onLane?: (lane: number | null) => void
 }) {
   const story = review.storyline
   const refresh = useRefreshReview(session)
@@ -223,6 +226,12 @@ export function Presentation({
   // Flujos independientes: elegir uno limita la presentación a sus pasos.
   const lanes = useMemo(() => lanesOf(review, flowsOf(review.steps)), [review])
   const [lane, setLane] = useState<number | null>(initialLane)
+  // Otro flujo es otra presentación: se empieza por su portada, no por un paso que ya no está.
+  const pickLane = (next: number | null) => {
+    setLane(next)
+    setPlace({ kind: 'cover' })
+    onLane?.(next)
+  }
   const inLane = useMemo(() => (lane === null ? null : new Set(lanes[lane]?.steps ?? [])), [lane, lanes])
   const slides = useMemo(() => {
     if (!story) return []
@@ -417,13 +426,16 @@ export function Presentation({
         </div>
       )}
 
-      {lane !== null && lanes[lane] && (
-        <p className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft/60 px-3 py-1.5 text-sm">
-          Solo el flujo <strong className="font-mono">{lanes[lane].name}</strong> · {lanes[lane].steps.length} pasos
-          <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setLane(null)}>
-            Ver todos
-          </Button>
-        </p>
+      {hasLanes(lanes) && (
+        <div className={cn('flex flex-wrap items-center gap-2 rounded-lg px-3 py-1.5 text-sm', lane !== null ? 'bg-brand-soft/60' : 'bg-muted/60')}>
+          <span>{lane !== null ? 'Revisando solo el flujo' : 'Revisando todos los flujos a la vez'}</span>
+          <FlowPicker review={review} lanes={lanes} active={lane} onPick={pickLane} />
+          {lane !== null && (
+            <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => pickLane(null)}>
+              Ver todos
+            </Button>
+          )}
+        </div>
       )}
       <FreshLines.Provider value={fresh}>
       <div key={slideKey} ref={stage} data-direction={moved.direction} className="slide-enter scroll-mt-32">
@@ -436,7 +448,7 @@ export function Presentation({
             ask={ask()}
             onStep={goToStep}
             onChapter={goToChapter}
-            flows={<FlowLanes review={review} lanes={lanes} active={lane} onPick={setLane} />}
+            flows={<FlowLanes review={review} lanes={lanes} active={lane} onPick={pickLane} />}
           />
         )}
         {slide.kind === 'chapter' && <ChapterSlide review={review} story={story} chapter={slide.chapter} ask={ask()} onStep={goToStep} />}

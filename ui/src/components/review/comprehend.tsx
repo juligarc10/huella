@@ -65,8 +65,8 @@ export function Comprehend({
   session: string
   /** El recorrido guiado, ya montado. */
   walk: ReactNode
-  /** La presentación idea a idea, empezando por el flujo elegido. */
-  investigate: (lane: number | null) => ReactNode
+  /** La presentación idea a idea, empezando por el flujo elegido; avisa si se cambia ahí. */
+  investigate: (lane: number | null, onLane: (lane: number | null) => void) => ReactNode
   /** Ir a un paso (en la vista por pasos). */
   onStep: (index: number) => void
 }) {
@@ -95,6 +95,11 @@ export function Comprehend({
     spent.current = next.id
     setMoment(next.id)
     window.scrollTo({ top: 0 })
+  }
+  // Elegir un flujo es ponerse a revisarlo: se salta a «Investigar» ya limitado a sus pasos.
+  const reviewLane = (next: number | null) => {
+    setLane(next)
+    if (next !== null) go(MOMENTS.findIndex((item) => item.id === 'investigate'))
   }
   if (!story) return null
   const walkData = review.walkthrough?.walkthrough ?? null
@@ -140,7 +145,7 @@ export function Comprehend({
           <ProblemToSolution story={story} />
           <TaskTemplate story={story} stepLink={stepLink} />
           <Objectives story={story} />
-          <FlowLanes review={review} lanes={lanes} active={lane} onPick={setLane} />
+          <FlowLanes review={review} lanes={lanes} active={lane} onPick={reviewLane} />
           <SpacedReview session={session} terms={review.learning?.terms ?? []} />
           <RecordCoverage review={review} stepLink={stepLink} />
         </div>
@@ -171,7 +176,7 @@ export function Comprehend({
 
       {moment === 'walk' && walk}
 
-      {moment === 'investigate' && investigate(lane)}
+      {moment === 'investigate' && investigate(lane, setLane)}
 
       {moment === 'check' && (
         <div className="flex flex-col gap-6">
