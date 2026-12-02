@@ -130,7 +130,7 @@ export function flowsOf(steps: ReviewStep[]): Flows {
  * constructor de C: el análisis la apunta a la clase, y sin esto los
  * constructores parecerían sueltos.
  */
-function callsOf(steps: ReviewStep[]): (index: number) => number[] {
+export function callsOf(steps: ReviewStep[]): (index: number) => number[] {
   const constructors = new Map<string, number>()
   for (const step of steps) {
     const owner = constructorOf(step.symbol)

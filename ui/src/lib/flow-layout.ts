@@ -14,6 +14,8 @@ const STEP_X = NODE_WIDTH + 28
 const LABEL_HEIGHT = 40
 /** Si la etiqueta nombra otro capítulo, necesita una línea más. */
 const NAMED_LABEL_HEIGHT = 58
+/** La línea de la llamada real que sostiene la flecha, bajo lo que dice el agente. */
+const EVIDENCE_LINE = 18
 /** El trozo de flecha que se ve bajo las etiquetas. */
 const ARROW_TAIL = 20
 /** Por aquí cambian de columna las flechas: encima de las etiquetas, sin cruzarlas. */
@@ -25,6 +27,12 @@ export interface FlowEdge {
   from: number
   to: number
   label: string
+  /** La llamada del código que la sostiene, en una línea aparte («A.m → B.n»). */
+  evidence?: string
+  /** Ni el agente dice cómo se pasa ni hay llamadas que lo sostengan. */
+  unexplained?: boolean
+  /** Su posición en `story.flow`. */
+  index?: number
 }
 
 export interface PlacedNode {
@@ -165,7 +173,8 @@ export function layoutFlow(chapters: number[], allEdges: FlowEdge[]): FlowLayout
     const edges = named(chapter)
     return edges.length > 1 || edges.some((edge) => back.has(edge))
   }
-  const labelHeight = (chapter: number) => (isTall(chapter) ? NAMED_LABEL_HEIGHT : LABEL_HEIGHT)
+  const labelHeight = (chapter: number) =>
+    (isTall(chapter) ? NAMED_LABEL_HEIGHT : LABEL_HEIGHT) + (named(chapter).some((edge) => edge.evidence) ? EVIDENCE_LINE : 0)
   const rowTop: number[] = []
   const stackHeight = rows.map((row) => {
     const stacked = Math.max(0, ...row.map((slot) => (slot.chapter === null ? 0 : named(slot.chapter).length * labelHeight(slot.chapter))))
