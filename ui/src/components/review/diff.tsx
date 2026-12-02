@@ -6,6 +6,7 @@ import { CodeText, useDiffTokens, usePeekKey, wordAt } from '@/components/review
 import { CodeAskComposer, CodeQuestionCard, PendingCodeAskCard } from '@/components/review/code-questions'
 import { DeepenButtons, ExplanationCard, PendingExplainCard } from '@/components/review/explanations'
 import { CommentCard, CommentComposer } from '@/components/review/comments'
+import { CopyButton } from '@/components/review/copy-button'
 import { SEARCH_EVENT } from '@/components/page-search'
 import { DefinitionPeek } from '@/components/review/definition-peek'
 import { REVEAL_EVENT, StepLineScope, type RevealDetail } from '@/components/review/line-links'
@@ -154,6 +155,8 @@ export function StepDiff({
     .filter(({ pending, index }) => index >= 0 || !pending.quote.trim())
 
   const select = (index: number, event: MouseEvent) => {
+    // Quien arrastra para seleccionar texto quiere copiarlo, no marcar la línea.
+    if (window.getSelection()?.toString()) return
     // ⌘+clic es para abrir nombres: fuera de uno no selecciona la línea.
     if (event.metaKey || event.ctrlKey) {
       const word = wordAt(event)
@@ -259,10 +262,16 @@ export function StepDiff({
   return (
     <StepLineScope step={step}>
     <div
-      className="overflow-hidden rounded-2xl border border-l-4 bg-card"
+      className="group/diff relative overflow-hidden rounded-2xl border border-l-4 bg-card"
       style={{ borderLeftColor: classColor(classOf(step)) }}
       data-diff-step={step.index}
     >
+      {/* Copia el código como queda (sin lo quitado ni los + y −): lo marcado o, si no hay, el paso entero. */}
+      <CopyButton
+        text={() => selectedCode() || step.lines.filter((line) => line.kind !== 'removed').map((line) => line.text).join('\n')}
+        label={selection ? 'Copiar lo marcado' : 'Copiar'}
+        className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/diff:opacity-100 focus-visible:opacity-100"
+      />
       <div className="@container overflow-x-auto">
         <div className="min-w-max py-2 font-mono text-[13px] leading-6">
           {step.lines.map((line, index) =>
@@ -285,7 +294,7 @@ export function StepDiff({
                 data-diff-line={index}
                 data-line={line.new ?? undefined}
                 className={cn(
-                  'group flex cursor-pointer pr-4 select-none',
+                  'group flex cursor-pointer pr-4',
                   line.kind === 'added' && (unexplained(line) ? 'bg-warn-soft' : 'bg-[var(--diff-added)]'),
                   line.kind === 'removed' && 'bg-[var(--diff-removed)]',
                   change && !isFresh(index) && 'bg-transparent opacity-60',
@@ -297,7 +306,7 @@ export function StepDiff({
                 onClick={(event) => select(index, event)}
               >
                 {margin && (
-                  <span className="flex w-7 shrink-0 items-center justify-end">
+                  <span className="flex w-7 shrink-0 items-center justify-end select-none">
                     {badgeOf(index) !== null && <StopBadge number={badgeOf(index) ?? 0} className="size-4 text-[10px]" />}
                   </span>
                 )}
@@ -319,7 +328,7 @@ export function StepDiff({
                 </span>
                 <CodeText text={line.text} tokens={tokens[index]} />
                 {annotations?.has(index) && (
-                  <span className="answer-enter ml-6 shrink-0 rounded-md bg-brand-soft px-2 font-sans text-xs leading-6 text-accent-foreground">
+                  <span className="answer-enter ml-6 shrink-0 rounded-md bg-brand-soft px-2 font-sans text-xs leading-6 text-accent-foreground select-none">
                     {annotations.get(index)}
                   </span>
                 )}

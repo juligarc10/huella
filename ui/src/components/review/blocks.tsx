@@ -1,6 +1,7 @@
 import { Info, Lightbulb, ShieldAlert, TriangleAlert } from 'lucide-react'
 import { useId, useMemo } from 'react'
 
+import { CopyButton } from '@/components/review/copy-button'
 import type { StoryBlock } from '@/lib/api'
 import { layoutFlow, NODE_HEIGHT, NODE_WIDTH } from '@/lib/flow-layout'
 import { cn } from '@/lib/utils'
@@ -59,7 +60,8 @@ function BlockBody({ block }: { block: StoryBlock }) {
       return <Callout block={block} />
     case 'code':
       return (
-        <div className="overflow-hidden rounded-xl border bg-muted/40">
+        <div className="group/code relative overflow-hidden rounded-xl border bg-muted/40">
+          <CopyButton text={() => block.text} className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover/code:opacity-100 focus-visible:opacity-100" />
           {block.language && <p className="border-b px-3 py-1 font-mono text-[11px] text-muted-foreground">{block.language}</p>}
           <pre className="overflow-x-auto px-3 py-2 font-mono text-[13px] leading-6">{block.text}</pre>
         </div>
