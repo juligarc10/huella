@@ -388,6 +388,7 @@ export function Presentation({
         steps={review.steps}
         slide={slide}
         visible={(step) => Boolean(review.steps[step]) && (fresh ? fresh.has(step) : shownBy(filter)(review.steps[step]))}
+        scope={inLane ? (step) => inLane.has(step) : undefined}
         points={revisions?.points ?? []}
         since={since}
         onSince={setSince}
@@ -456,7 +457,9 @@ export function Presentation({
             seen={inComprehend}
           />
         )}
-        {slide.kind === 'chapter' && <ChapterSlide review={review} story={story} chapter={slide.chapter} ask={ask()} onStep={goToStep} />}
+        {slide.kind === 'chapter' && (
+          <ChapterSlide review={review} story={story} chapter={slide.chapter} ask={ask()} onStep={goToStep} only={inLane} lane={lane !== null ? lanes[lane]?.name : undefined} />
+        )}
         {slide.kind === 'step' && shownStep && (
           <StepSlide review={review} session={session} story={story} chapter={slide.chapter} step={shownStep} ask={ask(shownStep)} />
         )}
@@ -897,14 +900,21 @@ function ChapterSlide({
   chapter,
   ask,
   onStep,
+  only = null,
+  lane,
 }: {
   review: ReviewResult
   story: Storyline
   chapter: number
   ask: ReactNode
   onStep: (index: number) => void
+  /** Los pasos del flujo que se revisa: el capítulo solo enseña los suyos. */
+  only?: Set<number> | null
+  /** El nombre de ese flujo, para decir por qué faltan pasos. */
+  lane?: string
 }) {
   const current = story.chapters[chapter]
+  const shown = only ? current.steps.filter((step) => only.has(step)) : current.steps
   return (
     <div className="flex flex-col gap-8">
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -921,9 +931,14 @@ function ChapterSlide({
           <StoryBlocks blocks={current.blocks} className="mt-2" />
         </header>
         <div className="flex flex-col gap-6">
-          <Block title="En este capítulo">
+          <Block title={only ? 'De este flujo, en este capítulo' : 'En este capítulo'}>
+            {only && shown.length < current.steps.length && (
+              <p className="text-xs text-muted-foreground">
+                {shown.length} de los {current.steps.length} pasos del capítulo son de <span className="font-mono">{lane}</span>; los demás no salen mientras revisas solo este flujo.
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5">
-              {current.steps.map((step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />)}
+              {shown.map((step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />)}
             </div>
           </Block>
           {current.requirements.length > 0 && (

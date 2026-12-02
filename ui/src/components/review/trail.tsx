@@ -82,6 +82,7 @@ export function Trail({
   steps,
   slide,
   visible,
+  scope = () => true,
   position,
   status,
   refreshing,
@@ -99,6 +100,8 @@ export function Trail({
   slide: Slide
   /** ¿El filtro actual deja ver este paso? */
   visible: (step: number) => boolean
+  /** ¿El paso es del flujo que se revisa? Lo de fuera ni se dibuja ni cuenta, a diferencia del filtro, que solo lo apaga. */
+  scope?: (step: number) => boolean
   /** Lo que se dice junto al capítulo actual («parte 2 de 8»). */
   position: string | null
   /** Contadores y filtro. */
@@ -125,15 +128,20 @@ export function Trail({
     releaseFocus()
   }
   let walked = 0
+  // Los capítulos con algún paso del flujo, con esos pasos: lo que se dibuja.
+  const drawn = story.chapters.map((chapter, index) => ({ chapter, index, mine: chapter.steps.filter(scope) })).filter(({ mine }) => mine.length > 0)
   return (
     <div className="sticky top-0 z-20 -mx-5 flex flex-col gap-1.5 border-b bg-background px-5 py-2.5 sm:-mx-6 sm:px-6">
       <nav aria-label="Rastro de la revisión" className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <button type="button" onClick={onCover} aria-current={slide.kind === 'cover'} className={cn(cap, slide.kind === 'cover' && 'border-brand bg-brand-soft')}>
           Portada
         </button>
-        {story.chapters.map((chapter, chapterIndex) => (
+        {drawn.map(({ chapter, index: chapterIndex, mine }, at) => {
+          // El rótulo «tests» va antes del primer capítulo de tests que se dibuja, no del primero que existe.
+          const testsStart = chapter.kind === 'test' && drawn[at - 1]?.chapter.kind !== 'test'
+          return (
           <div key={chapterIndex} className="flex items-center gap-1.5">
-            {chapter.kind === 'test' && story.chapters[chapterIndex - 1]?.kind !== 'test' && (
+            {testsStart && (
               <span className="text-xs text-muted-foreground">tests</span>
             )}
             <div
@@ -143,7 +151,7 @@ export function Trail({
                 chapter.unnarrated && 'ring-1 ring-warn/50',
               )}
             >
-              {chapter.steps.map((step) => {
+              {mine.map((step) => {
                 const found = steps[step]
                 if (!found) return null
                 walked += 1
@@ -166,11 +174,12 @@ export function Trail({
                   chapterIndex < story.chapters.length / 2 ? 'left-0' : 'right-0',
                 )}
               >
-                {chapter.title} · {chapter.steps.filter((step) => steps[step]?.verdict).length}/{chapter.steps.length}
+                {chapter.title} · {mine.filter((step) => steps[step]?.verdict).length}/{mine.length}
               </span>
             </div>
           </div>
-        ))}
+          )
+        })}
         <button type="button" onClick={onClosing} aria-current={slide.kind === 'closing'} className={cn(cap, slide.kind === 'closing' && 'border-brand bg-brand-soft')}>
           Cierre
         </button>
@@ -186,12 +195,12 @@ export function Trail({
             <option value="cover" className="bg-card font-normal">
               Portada
             </option>
-            {story.chapters.map((chapter, index) => {
-              const done = chapter.steps.filter((step) => steps[step]?.verdict).length
+            {drawn.map(({ chapter, index, mine }) => {
+              const done = mine.filter((step) => steps[step]?.verdict).length
               return (
-                <option key={index} value={`c${index}`} disabled={!chapter.steps.some(visible)} className="bg-card font-normal">
-                  {chapter.kind === 'test' ? 'Tests · ' : ''}
-                  {chapter.title} · {done}/{chapter.steps.length}
+                <option key={index} value={`c${index}`} disabled={!mine.some(visible)} className="bg-card font-normal">
+                  {chapter.kind === 'test' && !/^tests?\b/i.test(chapter.title) ? 'Tests · ' : ''}
+                  {chapter.title} · {done}/{mine.length}
                 </option>
               )
             })}
