@@ -24,7 +24,7 @@ tres partes:
 | `concepts` | Los términos del dominio y del código que hay que conocer. |
 | `requirements` | Lo que pide la tarea, troceado, con su estado (`done`, `partial`, `missing`) y dónde se cumple. |
 | `chapters` | El cambio en orden de lectura: de la entrada a la lógica, los datos y los efectos. Cada uno con `kind`, `intent`, `narration`, su código explicado por ideas (`ideas`; lo que no esté en ninguna, en `anchors`), qué no pasar por alto (`look_at`) y qué debería saber responder quien revisa (`questions`). |
-| `flow` | Cómo pasa la ejecución de un capítulo a otro («llama a POST /filtros»). |
+| `flow` | Cómo pasa la ejecución de un capítulo a otro: qué se llama o qué se envía, con los nombres del código («`advance` llama a `Simulation.step` en cada fotograma»). Es el mapa de la presentación. |
 | `outside` | Lo que se cambió y la tarea no pide. |
 | `unverified`, `risks` | Lo que no se comprobó y los riesgos. |
 
@@ -58,7 +58,13 @@ pasos numerados, usa `step`.
   se muestra como contexto si tiene `narration`, salvo tests y configuración.
 - Al guardarlo, `huella_storyline` le dice al agente lo que le falta para que lo
   entienda alguien sin contexto, para que lo complete mientras aún lo sabe,
-  incluidos los ficheros que cambian y ningún capítulo menciona.
+  incluidos los ficheros que cambian y ningún capítulo menciona, y las flechas de
+  `flow` que no dicen qué se llama o qué se envía (menos de 3 palabras).
+- En el mapa, cada flecha enseña debajo la llamada real que la sostiene, sacada
+  de las llamadas entre pasos: directa, por pasos del capítulo de origen o al
+  revés (quien usa una configuración la llama). Al pulsarla se ve el camino paso
+  a paso. Una flecha sin etiqueta ni llamadas sale marcada: el agente no dice
+  cómo se pasa.
 - Cada vez que se abre una tarea y su rama ha avanzado se guarda ese momento. Desde
   él, o desde cualquier commit de la rama, se puede ver solo lo nuevo: el resto se
   esconde y, en los pasos que cambiaron, lo anterior queda como contexto.

@@ -96,7 +96,7 @@ Qué lleva:
 - **Tests, en sus propios capítulos con `kind: "test"`**: Huella los presenta en una sección aparte, después de la implementación, y saca de los demás capítulos los tests que encuentre. Explícalos también por ideas: qué comportamiento protegen y qué fallaría sin ellos, no test a test.
 - **Código de apoyo que ya está en la rama de destino**: si ayuda a entender el cambio (el modelo de dominio que usa), cuéntalo en un capítulo con su `narration`. No entra en la revisión, pero se muestra como contexto.
 - **Menciona todos los ficheros que cambiaste**, también `pom.xml` o el `README`: la respuesta te dirá cuáles faltan. Un ancla a una clase cubre sus métodos, y lo que no nombres de un fichero mencionado (imports, campos) va con esa idea.
-- **`requirements`**: lo que pedía la tarea, cada uno con su estado real. `flow`: cómo pasa la ejecución de un capítulo a otro («llama a POST /filtros»).
+- **`requirements`**: lo que pedía la tarea, cada uno con su estado real. `flow`: cómo pasa la ejecución de un capítulo a otro. Es el mapa de la presentación: en cada flecha, di qué se llama o qué se envía, con los nombres del código («`advance` llama a `Simulation.step` en cada fotograma», «publica `OrderCreated`»), no solo «llama» o «usa». Huella pone debajo la llamada real que la sostiene y marca las flechas que nada explica.
 - **Lo incómodo también**: lo que cambiaste sin que se pidiera va en `outside`, y lo que no comprobaste, en `unverified`. Lo que no cuentes saldrá igualmente, marcado como «No lo contó el agente».
 
 La respuesta de `huella_storyline` dice qué le falta al guion. Complétalo y vuelve a llamarla con el guion completo, igual que si después cambias más código.

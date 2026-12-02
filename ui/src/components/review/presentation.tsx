@@ -777,7 +777,13 @@ function Cover({
 
       {hasFlowMap(story) && (
         <Block title="El mapa">
-          <FlowMap review={review} story={story} reposOf={(chapter) => chapterRepos(review, story.chapters[chapter])} onChapter={onChapter} />
+          <FlowMap
+            review={review}
+            story={story}
+            reposOf={(chapter) => chapterRepos(review, story.chapters[chapter])}
+            onChapter={onChapter}
+            stepLink={(step) => review.steps[step] && <StepLink review={review} step={review.steps[step]} onStep={onStep} />}
+          />
         </Block>
       )}
 

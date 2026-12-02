@@ -395,7 +395,7 @@
           },
           "label": {
             "type": "string",
-            "description": "Qué pasa entre ellos («llama a POST /filtros», «guarda en audit_filter»)."
+            "description": "Qué se llama o qué se envía entre ellos, con los nombres del código («`advance` llama a `Simulation.step` en cada fotograma», «guarda en audit_filter»). No solo «llama» o «usa»: es lo que lee quien revisa sobre la flecha del mapa."
           }
         }
       }
