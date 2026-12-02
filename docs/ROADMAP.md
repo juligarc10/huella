@@ -129,6 +129,9 @@ selector de flujo sincronizado con «Comprender».
    Sea cual sea, que la UI no pinte un recuadro sin contenido.
 7. **Tests de interfaz mínimos.** No hay ninguno, y el fallo de #70 lo habría cazado uno. Vitest y Testing
    Library para los caminos de «Comprender», el filtro por flujo y el selector.
+   **Hecho** (`feature/tests-interfaz`): `pnpm --dir ui test`, también en la CI. Cubre «Revisar este flujo»
+   (el fallo de #70), las tarjetas y el selector de flujos, el rastro limitado al flujo, la detección de flujos y
+   lo que une dos capítulos del mapa. Los datos de prueba salen de `ui/src/test/fixtures.ts`.
 8. **Que ningún otro botón de «Comprender» actúe en otro momento sin decirlo**, como pasaba en #70: cada
    botón hace algo visible donde se está o lleva a donde tiene efecto.
 
