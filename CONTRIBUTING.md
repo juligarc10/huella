@@ -21,6 +21,7 @@ the interface:
 
 ```sh
 pnpm --dir ui install
+pnpm --dir ui test              # Vitest + Testing Library, in jsdom
 pnpm --dir ui build             # commit ui/dist together with your change
 ```
 
