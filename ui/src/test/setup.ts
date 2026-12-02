@@ -6,6 +6,8 @@ import { afterEach, vi } from 'vitest'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  // «Comprender» recuerda en la pestaña dónde se estaba: cada test empieza de cero.
+  sessionStorage.clear()
 })
 
 // Lo que jsdom no trae y la app usa: el scroll al cambiar de momento, el tema y las

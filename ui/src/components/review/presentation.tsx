@@ -190,6 +190,7 @@ export function Presentation({
   onUndo,
   onDetail,
   initialLane = null,
+  initialStep = null,
   onLane,
   inComprehend = false,
 }: {
@@ -211,6 +212,8 @@ export function Presentation({
   onDetail: () => void
   /** El flujo con el que se empieza, si se eligió antes (desde «Comprender»). */
   initialLane?: number | null
+  /** El paso por el que se empieza, si se llega desde un enlace a él (desde «Comprender»). */
+  initialStep?: number | null
   /** Avisa al cambiar de flujo, para que «Comprender» recuerde el elegido. */
   onLane?: (lane: number | null) => void
   /** Va dentro de «Comprender»: la portada no repite lo que ya se leyó en los momentos de antes. */
@@ -247,11 +250,19 @@ export function Presentation({
       return fresh ? fresh.has(step) : shown(review.steps[step])
     })
   }, [story, review.steps, filter, fresh, inLane])
-  // Se empieza en la portada, salvo que se venga de un paso (desde la vista por pasos).
+  // Se empieza en la portada, salvo que se venga de un paso: de un enlace a él o de la vista por pasos.
   const [place, setPlace] = useState<Slide>(() => {
+    if (initialStep !== null) return slides.find((slide) => showsStep(slide, initialStep)) ?? everySlide.find((slide) => showsStep(slide, initialStep)) ?? { kind: 'cover' }
     const from = slides.find((slide) => showsStep(slide, current))
     return current > 0 && from ? from : { kind: 'cover' }
   })
+  // Si el filtro de la revisión esconde ese paso, se quita: se ha pedido verlo.
+  const unhide = useRef(initialStep !== null && !slides.some((slide) => showsStep(slide, initialStep)))
+  useEffect(() => {
+    if (!unhide.current) return
+    unhide.current = false
+    onFilter('all')
+  }, [onFilter])
   // Si el filtro esconde la diapositiva actual, se sigue en la siguiente que quede.
   const position = useMemo(() => {
     const at = slides.findIndex((slide) => sameSlide(slide, place))
@@ -497,8 +508,15 @@ export function Presentation({
           <kbd className="font-mono">←</kbd> <kbd className="font-mono">→</kbd> avanzar · <kbd className="font-mono">{undoKey}</kbd> quitar el último veredicto
         </span>
         {shownSteps.length > 0 && (
-          <Button variant="ghost" size="lg" className="min-h-11" onClick={onDetail}>
-            <Maximize2 aria-hidden="true" /> En detalle
+          // Dentro de «Comprender», esto sale de ella: se dice adónde lleva.
+          <Button
+            variant="ghost"
+            size="lg"
+            className="min-h-11"
+            onClick={onDetail}
+            title={inComprehend ? 'Sale de «Comprender» a la vista por pasos, con este paso abierto. Al volver, sigues aquí.' : undefined}
+          >
+            <Maximize2 aria-hidden="true" /> {inComprehend ? 'Abrir en «Pasos»' : 'En detalle'}
           </Button>
         )}
         <Button size="lg" className="min-h-11 max-w-72 max-lg:ml-auto" onClick={() => go(position + 1)} disabled={!next} title={nextName ?? undefined}>
