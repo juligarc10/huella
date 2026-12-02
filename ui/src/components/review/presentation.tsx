@@ -27,7 +27,7 @@ import { foldText, useSearchElsewhere } from '@/components/page-search'
 import { SpacedReview, TestExamples } from '@/components/review/learning-moments'
 import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
-import { FlowLanes, FlowPicker, hasLanes, lanesOf } from '@/components/review/flow-lanes'
+import { FlowLanes, FlowPicker, hasLanes, laneLabel, lanesOf } from '@/components/review/flow-lanes'
 import { RecordCoverage } from '@/components/review/record-coverage'
 import { Objectives, TaskKindChip, TaskTemplate } from '@/components/review/task-template'
 import { TeachBackPanel } from '@/components/review/teach-back'
@@ -433,7 +433,7 @@ export function Presentation({
 
       {hasLanes(lanes) && (
         <div className={cn('flex flex-wrap items-center gap-2 rounded-lg px-3 py-1.5 text-sm', lane !== null ? 'bg-brand-soft/60' : 'bg-muted/60')}>
-          <span>{lane !== null ? 'Revisando solo el flujo' : 'Revisando todos los flujos a la vez'}</span>
+          <span>{lane !== null && lanes[lane] ? laneLabel(lanes[lane]) : 'Revisando todo a la vez'}</span>
           <FlowPicker review={review} lanes={lanes} active={lane} onPick={pickLane} />
           {lane !== null && (
             <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => pickLane(null)}>
