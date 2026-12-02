@@ -7,9 +7,9 @@ revisar y comprender el código que escribe la IA, por tarea (lo que se va a
 mergear), con lo que el agente declara mientras trabaja y una presentación
 guiada del cambio.
 
-## Dónde estamos (2026-11-28)
+## Dónde estamos (2026-12-03)
 
-**Publicada**: v0.10.0 (migraciones 30 y 31: `huella setup` hace copia antes).
+**Publicada**: v0.11.0 (sin migraciones nuevas; desde la 0.9.0, `huella setup` hace copia antes de migrar).
 
 - **Revisión por tarea** (desde v0.4.0): una rama por micro contra la rama a la que se mergea, solo lo que está en commits.
 - **El agente explica el cambio**, para alguien sin contexto del código ni del dominio:
@@ -61,6 +61,21 @@ guiada del cambio.
 - Migraciones 30 (lo entendido y la explicación) y 31 (el tiempo de cada momento, medido en local).
 - Sin probar con una tarea real: que el agente escriba la plantilla, los ejemplos y las predicciones, y verlo todo en el navegador.
 
+**Desde v0.11.0**: arreglos de «Comprender» tras usarla en RUMBO-1.
+
+- **Sin repetir lo ya leído**: en «Investigar», la portada pliega lo que ya salió en «Orientar» y «Predecir».
+- **Flujos que sirven**: la entrada es una función o una clase (no una constante), los flujos largos se parten
+  en partes y se nombran con su capítulo; con un flujo elegido, el capítulo y el rastro solo enseñan lo suyo.
+- **El mapa explica los vínculos**: cada flecha dice qué llamada la sostiene, al pulsarla se ve el camino paso a
+  paso y se marca la que el agente no explica; `huella_storyline` pide flechas que digan qué se llama o se envía.
+- **Seleccionar y copiar el código**, con un botón «Copiar» en cada paso y bloque.
+- **Ningún botón de «Comprender» actúa en otro sitio sin decirlo**: los enlaces a un paso lo abren en
+  «Investigar», el que sale a «Pasos» lo dice y al volver se sigue donde se estaba; la respuesta del modelo a tu
+  explicación sale en su panel.
+- **Tests de interfaz** (Vitest y Testing Library), también en la CI.
+- Sin probar con una tarea real: «Revisar este paso» de una parada de «Recorrer» y el contraste del modelo en
+  el panel (cubiertos por tests).
+
 La primera prueba con un agente real fue DUNGEON-1: de 113 a 21 diapositivas y sin errores de fondo, pero las explicaciones aún describen más que explican, y calla cosas que solo se ven contrastando con el código.
 
 ## Cómo retomarlo
@@ -87,6 +102,9 @@ Lo que se notó al revisar RUMBO-1 en «Comprender». Va antes que lo nuevo: son
 
 **Hecho** (#70): «Revisar este flujo» lleva a «Investigar» con el flujo aplicado, y la presentación tiene un
 selector de flujo sincronizado con «Comprender».
+
+**Publicado en la v0.11.0**: los puntos 1, 2, 3, 4, 5, 7 y 8. **Pendiente**: el 6, a falta de un caso que lo
+reproduzca.
 
 1. **Que «Comprender» no repita lo ya leído.** La portada de la presentación (`Cover` en
    `ui/src/components/review/presentation.tsx`) se escribió para usarse sola. Dentro de «Investigar» vuelve a
