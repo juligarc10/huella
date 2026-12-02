@@ -134,6 +134,13 @@ selector de flujo sincronizado con «Comprender».
    lo que une dos capítulos del mapa. Los datos de prueba salen de `ui/src/test/fixtures.ts`.
 8. **Que ningún otro botón de «Comprender» actúe en otro momento sin decirlo**, como pasaba en #70: cada
    botón hace algo visible donde se está o lleva a donde tiene efecto.
+   **Hecho** (`feature/botones-comprender`). Se repasaron todos; tres sacaban de «Comprender» a «Pasos» sin
+   decirlo y uno respondía en otra vista:
+   - Los enlaces a un paso (en «Orientar», «Predecir», «Explicar y decidir» y en las paradas de «Recorrer»)
+     abren ese paso en «Investigar»; si el flujo elegido no lo incluye, se quita.
+   - «En detalle», dentro de «Comprender», se llama «Abrir en «Pasos»» y dice que sale; al volver se sigue en
+     el mismo momento y flujo (se recuerda en la pestaña).
+   - «Que la contraste el modelo» enseña la respuesta en el propio panel, no solo en «Preguntar».
 
 Antes de construir más, una revisión real entera con la v0.11 (el punto 3 y el 4 de abajo).
 

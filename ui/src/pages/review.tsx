@@ -302,19 +302,15 @@ export function Review({
   // Una guía desfasada no señala líneas: pueden haberse movido.
   const anchored = step.guide && !step.guide.stale ? step.guide : null
 
-  // El recorrido y la presentación: solos o como momentos de «Comprender».
-  const walkView = (
-    <Walkthrough
-      review={review}
-      session={session}
-      onStep={(index) => {
-        chooseMode('steps')
-        go(index)
-      }}
-    />
-  )
+  // El recorrido y la presentación: solos o como momentos de «Comprender». Solo, un
+  // enlace a un paso lleva a la vista por pasos; dentro de «Comprender», a «Investigar».
+  const openInSteps = (index: number) => {
+    chooseMode('steps')
+    go(index)
+  }
+  const walkView = (onStep: (index: number) => void = openInSteps) => <Walkthrough review={review} session={session} onStep={onStep} />
   // El flujo se fija al montarla; si se cambia dentro, ella misma se recoloca y avisa con onLane.
-  const presentationView = (lane: number | null, onLane?: (lane: number | null) => void, inComprehend = false) => (
+  const presentationView = (lane: number | null, onLane?: (lane: number | null) => void, inComprehend = false, step: number | null = null) => (
     <Presentation
       review={review}
       session={session}
@@ -328,6 +324,7 @@ export function Review({
       onUndo={undoVerdict}
       onDetail={() => chooseMode('steps')}
       initialLane={lane}
+      initialStep={step}
       onLane={onLane}
       inComprehend={inComprehend}
     />
@@ -458,14 +455,11 @@ export function Review({
           review={review}
           session={session}
           walk={walkView}
-          investigate={(lane, onLane) => presentationView(lane, onLane, true)}
-          onStep={(index) => {
-            chooseMode('steps')
-            go(index)
-          }}
+          investigate={(lane, onLane, step) => presentationView(lane, onLane, true, step)}
+          onStep={go}
         />
       ) : walking ? (
-        walkView
+        walkView()
       ) : presenting ? (
         presentationView(null)
       ) : (
