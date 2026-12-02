@@ -66,7 +66,8 @@ ello); look_at (qué tiene que COMPROBAR quien revisa en ese código, 1 a 3 cosa
 de la explicación, cada uno con quote: una línea del código copiada tal cual, para marcarla en el diff); warnings \
 (riesgos o cosas sin comprobar de ese código, con kind risk o unverified); blocks.
 - {BLOCKS}
-- flow: cómo se conectan los capítulos al ejecutarse (from, to, label con qué pasa entre ellos).
+- flow: cómo se conectan los capítulos al ejecutarse (from, to, label con qué se llama o qué se envía entre \
+ellos, con los nombres del código).
 - outside: pasos que la tarea no pide ni se deducen de ella, con why. Los tests, la configuración y los imports \
 que lo pedido necesita no cuentan.
 - unverified y risks: lo que no se ve probado y los riesgos concretos.
@@ -1066,6 +1067,42 @@ fn kind_gaps(story: &Story) -> Vec<String> {
     found
 }
 
+/// Con menos palabras, una flecha no dice qué pasa entre dos capítulos («llama», «usa»).
+const MIN_FLOW_WORDS: usize = 3;
+
+/// El mapa de la presentación sale de `flow`: cada flecha tiene que decir qué se
+/// llama o qué se envía de un capítulo a otro, porque es lo que lee quien revisa
+/// sobre ella. Si hay varios capítulos de código y ninguna flecha, no hay mapa.
+fn flow_gaps(story: &Story) -> Vec<String> {
+    let mut found = Vec::new();
+    let code = story.chapters.iter().filter(|chapter| chapter.kind != TEST_KIND && chapter.kind != "config").count();
+    if story.flow.is_empty() && code >= 2 {
+        found.push(
+            "flow: cómo pasa la ejecución de un capítulo a otro, con qué se llama o qué se envía («`advance` llama a \
+             `Simulation.step` en cada fotograma»): es el mapa de la presentación"
+                .to_owned(),
+        );
+    }
+    let title = |id: &str| {
+        story
+            .chapters
+            .iter()
+            .find(|chapter| chapter.id == id)
+            .map_or_else(|| id.to_owned(), |chapter| chapter.title.clone())
+    };
+    for edge in &story.flow {
+        if edge.label.split_whitespace().count() < MIN_FLOW_WORDS {
+            found.push(format!(
+                "label de la flecha «{}» → «{}»: qué se llama o qué se envía entre ellos, con los nombres del código \
+                 («llama a `GameService.play` con la orden», «publica OrderCreated»)",
+                title(&edge.from),
+                title(&edge.to)
+            ));
+        }
+    }
+    found
+}
+
 /// Lo que le falta a un guion para el nivel de detalle que se pide. Se le
 /// devuelve al agente para que lo complete mientras aún lo sabe.
 #[must_use]
@@ -1105,6 +1142,7 @@ pub fn gaps(story: &Story, detail: Detail) -> Vec<String> {
     if detail.needs_concepts() && story.concepts.is_empty() {
         found.push("concepts: los términos del dominio y del código que hay que conocer".to_owned());
     }
+    found.extend(flow_gaps(story));
     // Quien lee ve títulos, nunca los ids del guion.
     let ids: BTreeSet<&str> = story
         .chapters
@@ -2481,6 +2519,32 @@ mod tests {
             gaps(&with_id, Detail::FirstTime).iter().any(|gap| gap.starts_with("«Adaptadores» nombra C1")),
             "{:?}",
             gaps(&with_id, Detail::FirstTime)
+        );
+    }
+
+    #[test]
+    fn a_story_says_what_each_arrow_of_the_map_carries() {
+        let chapters = json!([
+            {"id": "C1", "title": "Bucle", "intent": "i", "narration": "n"},
+            {"id": "C2", "title": "Simulación", "intent": "i", "narration": "n"},
+            {"id": "C3", "title": "Tests", "kind": "test", "intent": "i", "narration": "n"}
+        ]);
+        let story = |flow: serde_json::Value| -> Story {
+            serde_json::from_value(json!({"summary": "s", "chapters": chapters, "flow": flow})).unwrap()
+        };
+        let flow_gaps = |flow| flow_gaps(&story(flow));
+
+        // Dos capítulos de código sin flechas: no hay mapa.
+        assert!(flow_gaps(json!([]))[0].starts_with("flow:"));
+        // Una flecha vaga o vacía se nombra por los títulos, no por los ids.
+        let vague =
+            flow_gaps(json!([{"from": "C1", "to": "C2", "label": "llama"}, {"from": "C2", "to": "C3", "label": ""}]));
+        assert_eq!(vague.len(), 2, "{vague:?}");
+        assert!(vague[0].starts_with("label de la flecha «Bucle» → «Simulación»"), "{vague:?}");
+        // Una que dice qué se llama, bien.
+        assert_eq!(
+            flow_gaps(json!([{"from": "C1", "to": "C2", "label": "advance llama a Simulation.step"}])),
+            Vec::<String>::new()
         );
     }
 
