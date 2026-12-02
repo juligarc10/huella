@@ -4,6 +4,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
+  ChevronRight,
   CircleX,
   Loader2,
   Maximize2,
@@ -26,7 +27,7 @@ import { foldText, useSearchElsewhere } from '@/components/page-search'
 import { SpacedReview, TestExamples } from '@/components/review/learning-moments'
 import { LineScope } from '@/components/review/line-links'
 import { ClassMark } from '@/components/review/class-mark'
-import { FlowLanes, FlowPicker, hasLanes, lanesOf } from '@/components/review/flow-lanes'
+import { FlowLanes, FlowPicker, hasLanes, laneLabel, lanesOf } from '@/components/review/flow-lanes'
 import { RecordCoverage } from '@/components/review/record-coverage'
 import { Objectives, TaskKindChip, TaskTemplate } from '@/components/review/task-template'
 import { TeachBackPanel } from '@/components/review/teach-back'
@@ -190,6 +191,7 @@ export function Presentation({
   onDetail,
   initialLane = null,
   onLane,
+  inComprehend = false,
 }: {
   review: ReviewResult
   session: string
@@ -211,6 +213,8 @@ export function Presentation({
   initialLane?: number | null
   /** Avisa al cambiar de flujo, para que «Comprender» recuerde el elegido. */
   onLane?: (lane: number | null) => void
+  /** Va dentro de «Comprender»: la portada no repite lo que ya se leyó en los momentos de antes. */
+  inComprehend?: boolean
 }) {
   const story = review.storyline
   const refresh = useRefreshReview(session)
@@ -384,6 +388,7 @@ export function Presentation({
         steps={review.steps}
         slide={slide}
         visible={(step) => Boolean(review.steps[step]) && (fresh ? fresh.has(step) : shownBy(filter)(review.steps[step]))}
+        scope={inLane ? (step) => inLane.has(step) : undefined}
         points={revisions?.points ?? []}
         since={since}
         onSince={setSince}
@@ -428,7 +433,7 @@ export function Presentation({
 
       {hasLanes(lanes) && (
         <div className={cn('flex flex-wrap items-center gap-2 rounded-lg px-3 py-1.5 text-sm', lane !== null ? 'bg-brand-soft/60' : 'bg-muted/60')}>
-          <span>{lane !== null ? 'Revisando solo el flujo' : 'Revisando todos los flujos a la vez'}</span>
+          <span>{lane !== null && lanes[lane] ? laneLabel(lanes[lane]) : 'Revisando todo a la vez'}</span>
           <FlowPicker review={review} lanes={lanes} active={lane} onPick={pickLane} />
           {lane !== null && (
             <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => pickLane(null)}>
@@ -449,9 +454,12 @@ export function Presentation({
             onStep={goToStep}
             onChapter={goToChapter}
             flows={<FlowLanes review={review} lanes={lanes} active={lane} onPick={pickLane} />}
+            seen={inComprehend}
           />
         )}
-        {slide.kind === 'chapter' && <ChapterSlide review={review} story={story} chapter={slide.chapter} ask={ask()} onStep={goToStep} />}
+        {slide.kind === 'chapter' && (
+          <ChapterSlide review={review} story={story} chapter={slide.chapter} ask={ask()} onStep={goToStep} only={inLane} lane={lane !== null ? lanes[lane]?.name : undefined} />
+        )}
         {slide.kind === 'step' && shownStep && (
           <StepSlide review={review} session={session} story={story} chapter={slide.chapter} step={shownStep} ask={ask(shownStep)} />
         )}
@@ -602,6 +610,19 @@ function Route({ review, story, tests = false, onChapter }: { review: ReviewResu
 }
 
 /** Qué se hizo, qué pedía la tarea, el recorrido por los capítulos y lo que queda fuera. */
+/** Lo ya leído en «Comprender», plegado: está si se quiere volver a ello, pero no hace pasar por ello otra vez. */
+function AlreadyRead({ children }: { children: ReactNode }) {
+  return (
+    <details className="group rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm text-muted-foreground select-none [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+        Ya lo viste en «Orientar» y «Predecir»: el resumen, el problema y la solución, los objetivos y los ejemplos
+      </summary>
+      <div className="flex flex-col gap-8 border-t px-4 py-5">{children}</div>
+    </details>
+  )
+}
+
 function Cover({
   review,
   session,
@@ -611,6 +632,7 @@ function Cover({
   onStep,
   onChapter,
   flows,
+  seen = false,
 }: {
   review: ReviewResult
   session: string
@@ -621,15 +643,31 @@ function Cover({
   onChapter: (chapter: number) => void
   /** Los flujos independientes de la tarea, si hay varios. */
   flows?: ReactNode
+  /** Dentro de «Comprender»: lo que ya salió en «Orientar» y «Predecir» se pliega en vez de repetirse. */
+  seen?: boolean
 }) {
   const write = useStoryline(session)
   const running = review.storylining?.running ?? false
   const model = review.ask_model.replace(/^[^:]+:/, '')
   const warned = review.task?.repos.some((repo) => repo.warnings.length > 0)
   const told = story.source === 'declared'
+  const stepLink = (step: number) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />
+  // Lo que «Orientar» y «Predecir» ya enseñan, en el orden en que se ve allí.
+  const read = (
+    <>
+      <TaskKindChip kind={story.kind} />
+      {story.summary && <p className="max-w-[58ch] text-2xl leading-snug font-medium tracking-tight text-balance">{story.summary}</p>}
+      <ProblemToSolution story={story} />
+      <TaskTemplate story={story} stepLink={stepLink} />
+      <Objectives story={story} />
+      <TestExamples story={story} stepLink={stepLink} />
+      <RecordCoverage review={review} stepLink={stepLink} />
+    </>
+  )
   return (
     <div className="flex flex-col gap-8">
       {warned && overview}
+      {seen && <AlreadyRead>{read}</AlreadyRead>}
       <header className="flex flex-col gap-3">
         {(told || story.model) && (
           <p className="text-[13px] text-muted-foreground">
@@ -646,25 +684,24 @@ function Cover({
             {told && story.stale && <span className="text-warn"> · el código cambió después de contarlo</span>}
           </p>
         )}
-        <TaskKindChip kind={story.kind} />
-        {story.summary && <p className="max-w-[58ch] text-2xl leading-snug font-medium tracking-tight text-balance">{story.summary}</p>}
+        {!seen && <TaskKindChip kind={story.kind} />}
+        {!seen && story.summary && <p className="max-w-[58ch] text-2xl leading-snug font-medium tracking-tight text-balance">{story.summary}</p>}
       </header>
 
-      <TaskTemplate story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
-
-      <TestExamples story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
-
-      <Objectives story={story} />
-
-      <SpacedReview session={session} terms={review.learning?.terms ?? []} />
-
-      {flows}
-
-      <ProblemToSolution story={story} />
+      {!seen && (
+        <>
+          <TaskTemplate story={story} stepLink={stepLink} />
+          <TestExamples story={story} stepLink={stepLink} />
+          <Objectives story={story} />
+          <SpacedReview session={session} terms={review.learning?.terms ?? []} />
+          {flows}
+          <ProblemToSolution story={story} />
+        </>
+      )}
 
       {story.scenarios.length > 0 && (
         <Block title="Escenarios: antes y ahora">
-          <Scenarios story={story} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
+          <Scenarios story={story} stepLink={stepLink} />
         </Block>
       )}
 
@@ -675,10 +712,10 @@ function Cover({
       )}
 
       {story.source === 'declared' && (
-        <AuditPanel review={review} session={session} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
+        <AuditPanel review={review} session={session} stepLink={stepLink} />
       )}
 
-      <RecordCoverage review={review} stepLink={(step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />} />
+      {!seen && <RecordCoverage review={review} stepLink={stepLink} />}
 
       {/* Sin problema ni solución (guiones anteriores), el antes y el ahora van solos. */}
       {story.before && story.after && !story.problem && !story.solution && (
@@ -863,14 +900,21 @@ function ChapterSlide({
   chapter,
   ask,
   onStep,
+  only = null,
+  lane,
 }: {
   review: ReviewResult
   story: Storyline
   chapter: number
   ask: ReactNode
   onStep: (index: number) => void
+  /** Los pasos del flujo que se revisa: el capítulo solo enseña los suyos. */
+  only?: Set<number> | null
+  /** El nombre de ese flujo, para decir por qué faltan pasos. */
+  lane?: string
 }) {
   const current = story.chapters[chapter]
+  const shown = only ? current.steps.filter((step) => only.has(step)) : current.steps
   return (
     <div className="flex flex-col gap-8">
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -887,9 +931,14 @@ function ChapterSlide({
           <StoryBlocks blocks={current.blocks} className="mt-2" />
         </header>
         <div className="flex flex-col gap-6">
-          <Block title="En este capítulo">
+          <Block title={only ? 'De este flujo, en este capítulo' : 'En este capítulo'}>
+            {only && shown.length < current.steps.length && (
+              <p className="text-xs text-muted-foreground">
+                {shown.length} de los {current.steps.length} pasos del capítulo son de <span className="font-mono">{lane}</span>; los demás no salen mientras revisas solo este flujo.
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5">
-              {current.steps.map((step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />)}
+              {shown.map((step) => review.steps[step] && <StepLink key={step} review={review} step={review.steps[step]} onStep={onStep} />)}
             </div>
           </Block>
           {current.requirements.length > 0 && (

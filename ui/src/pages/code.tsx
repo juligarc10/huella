@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { EmptyState, Mono, PageHeader } from '@/components/bits'
+import { CopyButton } from '@/components/review/copy-button'
 import { CodeAskComposer, CodeQuestionCard, PendingCodeAskCard } from '@/components/review/code-questions'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -127,7 +128,12 @@ function Code({ file, initial }: { file: CodeFile; initial: Selection | null }) 
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border bg-card">
+      <div className="group/code relative overflow-hidden rounded-2xl border bg-card">
+        <CopyButton
+          text={() => (selection ? file.lines.slice(selection.from - 1, selection.to) : file.lines).join('\n')}
+          label={selection ? 'Copiar lo marcado' : 'Copiar el fichero'}
+          className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/code:opacity-100 focus-visible:opacity-100"
+        />
         <div className="@container overflow-x-auto">
           <div className="min-w-max py-2 font-mono text-[13px] leading-6">
             {file.lines.map((text, index) => {
