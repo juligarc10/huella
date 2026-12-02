@@ -81,6 +81,59 @@ La primera prueba con un agente real fue DUNGEON-1: de 113 a 21 diapositivas y s
 
 ## Siguientes pasos, por orden
 
+### 0. Para la v0.11 (pedidos tras usar v0.10.0, 2026-12-02)
+
+Lo que se notó al revisar RUMBO-1 en «Comprender». Va antes que lo nuevo: son fallos de lo que ya está.
+
+**Hecho** (#70): «Revisar este flujo» lleva a «Investigar» con el flujo aplicado, y la presentación tiene un
+selector de flujo sincronizado con «Comprender».
+
+1. **Que «Comprender» no repita lo ya leído.** La portada de la presentación (`Cover` en
+   `ui/src/components/review/presentation.tsx`) se escribió para usarse sola. Dentro de «Investigar» vuelve a
+   enseñar lo que ya salió en «Orientar» y «Predecir» (`comprehend.tsx`): el resumen y el tipo de tarea, la
+   plantilla, los tests como ejemplos, los objetivos, el repaso de términos, los flujos independientes, el
+   problema, a quién afecta y la solución, y lo que registró el agente. Son ocho bloques repetidos.
+   - `Presentation` recibe que va dentro de «Comprender» y, en ese caso, la portada deja solo lo que no se ha
+     visto: el mapa, el recorrido, los escenarios, «De un vistazo», la auditoría y el contexto.
+   - Lo ya leído se resume en una línea plegada («Ya lo viste en Orientar»), por si se quiere volver a ver.
+   - Los carriles de flujos salen de esa portada: en «Investigar» ya está el selector.
+2. **Filtrar por flujo también el capítulo y el rastro.** Con un flujo elegido, la diapositiva de capítulo
+   sigue listando todos sus símbolos (65 en el capítulo 4 de RUMBO-1, con WheelEncoders de 5 pasos), y el
+   rastro de puntos enseña todas las diapositivas. Deben quedarse con lo del flujo.
+3. **Mejores flujos.** En RUMBO-1, `scanFromFunction` se lleva 199 de 326 pasos y «Cambios sueltos», otros 71:
+   dos tercios de la tarea en dos listas inmanejables. Además, salen como entradas constantes
+   (`FRONT_HALF_WIDTH`, `NOISE_SLIDERS`), porque la entrada es «lo que nadie del cambio llama».
+   - Que la entrada sea una función o una clase; las constantes y la configuración van con quien las usa.
+   - Partir un flujo grande (más de unos 40 pasos) por el siguiente nivel de llamadas.
+   - Nombrar el flujo con el capítulo del guion que más pasos suyos tenga, si lo hay.
+4. **Un mapa que explique los vínculos.** `FlowMap` (`flow-map.tsx`) dibuja los capítulos como cajas y
+   las flechas de `story.flow` con su etiqueta. Si el guion no da la etiqueta, o da una vaga, la flecha no
+   explica nada, y no se ve qué hay entre una caja y otra. Propuesta:
+   - En cada flecha, las llamadas reales que la sostienen («`TeleopBrain.tick` → `DeadReckoning.update`»):
+     salen de las llamadas entre pasos, que ya se calculan para los flujos y la pila de la lectura guiada.
+   - Al pulsar una flecha, el camino paso a paso entre los dos capítulos, con un enlace a cada paso.
+   - Una flecha sin etiqueta ni llamadas que la sostengan, marcada como «el agente no dice cómo se pasa».
+   - En `huella_storyline`, pedir que cada `flow` diga qué se llama o qué se envía, y avisar si falta.
+5. **Seleccionar y copiar código.** Cada línea del diff tiene `select-none` y un `onClick` que la marca para
+   comentar (`diff.tsx`, en la fila de cada línea), así que no se puede seleccionar el código.
+   - Quitar `select-none` de la fila y dejarlo solo en los márgenes (número de línea y `+`/`−`).
+   - Al hacer clic, no marcar la línea si hay texto seleccionado (`window.getSelection()`).
+   - Botón «Copiar» en cada paso, en los bloques `code` y en la vista del fichero. Copia el código
+     nuevo, sin `+` ni `−`.
+6. **Bloques de código vacíos.** El servidor ya descarta un bloque `code` sin texto (`blocks::sanitize`),
+   así que el bloque vacío viene de otro sitio. Hace falta un caso para reproducirlo (en qué tarea y en qué
+   diapositiva). Hay tres sospechosos:
+   - un diff de idea cuyas líneas quedan todas plegadas o escondidas;
+   - «Ver la llamada en su código» en la lectura guiada con un fragmento vacío;
+   - un bloque cuyo contenido el agente puso en `items` y no en `text`.
+   Sea cual sea, que la UI no pinte un recuadro sin contenido.
+7. **Tests de interfaz mínimos.** No hay ninguno, y el fallo de #70 lo habría cazado uno. Vitest y Testing
+   Library para los caminos de «Comprender», el filtro por flujo y el selector.
+8. **Que ningún otro botón de «Comprender» actúe en otro momento sin decirlo**, como pasaba en #70: cada
+   botón hace algo visible donde se está o lleva a donde tiene efecto.
+
+Antes de construir más, una revisión real entera con la v0.11 (el punto 3 y el 4 de abajo).
+
 ### 1. Arreglos y lectura cómoda (pedidos tras usar v0.8.0)
 
 Lo que se nota en cada revisión. Es poco trabajo y va antes que lo nuevo.
